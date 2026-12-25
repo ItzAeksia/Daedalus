@@ -4,7 +4,7 @@ A PDF editor for Android. Open a PDF, tap some text and change it. No ads, no ac
 
 Daedalus is named after the craftsman of Greek myth who built the labyrinth. The icon is delta, the first letter of his name, with a way in to the middle.
 
-> **Test version.** 0.0.1 is only for trying out text changes on real PDFs. Get the APK from [Releases](https://github.com/ItzAeksia/Daedalus/releases).
+> **Test version.** 0.0.2 is for trying out text changes and hiding things on real PDFs. Get the APK from [Releases](https://github.com/ItzAeksia/Daedalus/releases).
 
 ## What it does now
 
@@ -13,6 +13,8 @@ Daedalus is named after the craftsman of Greek myth who built the labyrinth. The
 - Shows before and after, close up, before you keep anything
 - Tells you which font it used: the PDF's own, a free twin with the same letter widths, or the closest match
 - Amounts in a column stay lined up on the right
+- Underlines follow the text they belong to
+- **Hide part of a page.** Drag a box over it, and choose Blend in or Black bar
 - Undo and redo
 - **Never touches your original.** You save a copy
 - Zoom with two fingers
@@ -20,9 +22,9 @@ Daedalus is named after the craftsman of Greek myth who built the labyrinth. The
 
 ## What it can't do yet
 
-- **Scans.** The words are part of a picture, so Daedalus says so instead of pretending
+- Change words in a scan, because they're part of a picture. You can hide them, though
 - Right-to-left text
-- Move an underline when the text above it gets longer or shorter
+- Hide part of a picture stored as JBIG2 or JPEG 2000, or a few other rare kinds. It tells you, and hides nothing
 - Push text onto the next line. A longer change moves the rest of that line along, and warns you if it runs out of space
 - Pictures, comments, forms, signing, merging and splitting. These are planned
 
@@ -35,6 +37,18 @@ If you open a file using its owner's password, the copy you save uses that passw
 Most free tools rebuild the whole page to change one word, which can shift or damage everything else on it. Daedalus finds the few instructions that draw the letters you changed, and replaces only those. The rest of the page's drawing instructions stay exactly as they were.
 
 It was checked on 30 PDFs with 77 changes. 75 worked. The other 2 were in a file whose hidden text is scrambled. In a wider check of 92 PDFs, 76 single-letter changes worked and none disturbed the rest of the page. The others were scans, locked files, or text Daedalus couldn't find or read.
+
+## How hiding works
+
+A white box on top of something often shows, because most paper isn't pure white, and the words can still be copied from underneath. Daedalus removes what's there instead:
+
+- **Text** is deleted, along with links, form boxes and any second copy kept for screen readers. The background is left alone, so there's nothing to mismatch
+- **Scans and photos** are changed in the picture itself. The gap is filled with the colour, shading and grain of the paper around it, and every other part of the picture stays exactly as it was
+- **Searchable text behind a scan** is deleted too
+
+It works on one page at a time, so check for the same words on other pages. It warns you if they're in the file's title or contents list. Over a photo, pattern or strong shadow, a mark may still show, so look at the before and after.
+
+It was tried on 18 test scans, with white, cream, grey, grainy and shaded paper.
 
 ## Privacy
 

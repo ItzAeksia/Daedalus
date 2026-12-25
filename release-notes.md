@@ -1,5 +1,13 @@
-**A test version, for trying out text changes.**
+**A test version, for trying out text changes and hiding things.**
 
-Open a PDF, tap some text, change it, and check the before and after. Your original is never touched.
+**New**
 
-Please try it on PDFs that other apps struggled with. Scans, right-to-left text, pictures and forms can't be edited yet.
+- **Hide:** tap Hide, drag a box over something, then choose Blend in or Black bar. What's under it is deleted, not covered, and scans are filled to match the paper around them
+- Underlines now follow the text when it gets longer or shorter
+- You can move the page with two fingers, not just zoom
+
+**Fixed**
+
+- Changing a logo or block that's drawn more than once on a page no longer changes every copy of it
+
+Please try Hide on scans with coloured, shaded or creased paper, and check the result in a print preview. Your original is never touched.

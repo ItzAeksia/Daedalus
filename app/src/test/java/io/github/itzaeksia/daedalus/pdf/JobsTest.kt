@@ -17,6 +17,24 @@ class JobsTest {
         val report = File("$list.out").printWriter()
         for (row in File(list!!).readLines()) {
             val (from, to, page, old, new) = row.split('\t')
+            // "hide" jobs give the box in fractions of the page, then the finish.
+            if (row.endsWith("\thide")) {
+                val result = runCatching {
+                    PdfFile.open(File(from), testFonts).use { pdf ->
+                        val text = pdf.text(page.toInt())
+                        val (u, v, u2, v2) = old.split(',').map { it.toDouble() }
+                        val sheet = Sheet(text.page)
+                        val a = sheet.toPage(u, v)
+                        val b = sheet.toPage(u2, v2)
+                        val area = Box(minOf(a.first, b.first), minOf(a.second, b.second), maxOf(a.first, b.first), maxOf(a.second, b.second))
+                        val h = pdf.hider(text).hide(area, Finish.valueOf(new))
+                        pdf.save(File(to))
+                        listOf("ok", h.words, h.pictures, h.smudge, h.leftover, h.named).joinToString("\t")
+                    }
+                }.getOrElse { "error\t${it.javaClass.simpleName}: ${it.message}\t${it.stackTrace.firstOrNull { s -> "daedalus" in s.className }}" }
+                report.println("$row\t$result")
+                continue
+            }
             val tapped = row.endsWith("\ttap")
             val started = System.nanoTime()
             val result = runCatching {

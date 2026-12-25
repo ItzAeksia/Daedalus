@@ -17,6 +17,8 @@ import io.github.itzaeksia.daedalus.data.SettingsStore
 import io.github.itzaeksia.daedalus.pdf.Box
 import io.github.itzaeksia.daedalus.pdf.CannotEdit
 import io.github.itzaeksia.daedalus.pdf.Change
+import io.github.itzaeksia.daedalus.pdf.Finish
+import io.github.itzaeksia.daedalus.pdf.Hidden
 import io.github.itzaeksia.daedalus.pdf.Lookalikes
 import io.github.itzaeksia.daedalus.pdf.NeedsPassword
 import kotlinx.coroutines.CancellationException
@@ -32,6 +34,11 @@ class Shown(val name: String, val pages: Pages, val signed: Boolean, val canUndo
 
 class Preview(val before: ImageBitmap, val after: ImageBitmap, val change: Change, internal val trial: Trial)
 
+/** A box drawn over something to hide. [place] is in fractions of the page from the top left. [result] arrives once it's been tried. */
+class Boxed(val page: Int, val place: Box, val finish: Finish, val result: HidePreview?)
+
+class HidePreview(val before: ImageBitmap, val after: ImageBitmap, val hidden: Hidden, internal val trial: Trial)
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val store = SettingsStore(app)
     val settings: StateFlow<Settings> = store.settings
@@ -42,6 +49,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var tapped by mutableStateOf<Tapped?>(null)
         private set
     var preview by mutableStateOf<Preview?>(null)
+        private set
+    /** True while dragging draws a box to hide something, instead of scrolling. */
+    var hiding by mutableStateOf(false)
+        private set
+    var boxed by mutableStateOf<Boxed?>(null)
         private set
     /** What's being waited for, in words. */
     var busy by mutableStateOf<String?>(null)
@@ -145,14 +157,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val pages = shown?.pages ?: return@run
         val text = wanted.replace('\n', ' ')
         val made = withContext(Dispatchers.IO) {
-            val trial = work.attempt(target, text) ?: return@withContext null
+            val (trial, change) = work.attempt(target, text) ?: return@withContext null
             try {
                 Pages(trial.view).use { new ->
                     // Some files hold text that never shows, such as the words behind a scan.
                     val same = pages.draw(target.page, 1000)!!.sameAs(new.draw(target.page, 1000)!!)
                     if (same) throw CannotEdit("Nothing you can see changed, so those words are probably part of a picture. The change wasn't kept.")
                     val part = around(trial.part, target.place, pages, target.page)
-                    Preview(pages.drawPart(target.page, part, PART_WIDTH)!!.asImageBitmap(), new.drawPart(target.page, part, PART_WIDTH)!!.asImageBitmap(), trial.change, trial)
+                    Preview(pages.drawPart(target.page, part, PART_WIDTH)!!.asImageBitmap(), new.drawPart(target.page, part, PART_WIDTH)!!.asImageBitmap(), change, trial)
                 }
             } catch (e: Throwable) {
                 work.discard(trial)
@@ -171,6 +183,59 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val left = (middle - wide / 2).coerceIn(0.0, 1.0 - wide)
         val pad = 7.0 / size.height
         return Box(left, minOf(change.bottom + pad, 1.0), left + wide, maxOf(change.top - pad, 0.0))
+    }
+
+    fun hideMode(on: Boolean) {
+        stopHiding()
+        hiding = on
+    }
+
+    fun hide(page: Int, place: Box, finish: Finish) = run("Hiding it") {
+        val work = work ?: return@run
+        val pages = shown?.pages ?: return@run
+        val last = boxed?.result
+        boxed = Boxed(page, place, finish, last)
+        try {
+            val made = withContext(Dispatchers.IO) {
+                val (trial, hidden) = work.hide(page, place, finish)
+                try {
+                    Pages(trial.view).use { new ->
+                        val part = nearby(place, pages, page)
+                        HidePreview(pages.drawPart(page, part, PART_WIDTH)!!.asImageBitmap(), new.drawPart(page, part, PART_WIDTH)!!.asImageBitmap(), hidden, trial)
+                    }
+                } catch (e: Throwable) {
+                    work.discard(trial)
+                    throw e
+                }
+            }
+            last?.let { work.discard(it.trial) }
+            boxed = Boxed(page, place, finish, made)
+        } catch (e: Throwable) {
+            last?.let { work.discard(it.trial) }
+            boxed = null
+            throw e
+        }
+    }
+
+    /** The box with plenty around it, since a bad match only shows next to the real thing. */
+    private fun nearby(box: Box, pages: Pages, page: Int): Box {
+        val size = pages.sizes[page]
+        val tall = ((box.bottom - box.top) * size.height + 44).coerceAtMost(size.height.toDouble())
+        val wide = maxOf((box.right - box.left) * size.width + 60, 190.0, tall * 1.1).coerceAtMost(size.width.toDouble())
+        val left = ((box.left + box.right) / 2 - wide / size.width / 2).coerceIn(0.0, 1 - wide / size.width)
+        val top = ((box.top + box.bottom) / 2 - tall / size.height / 2).coerceIn(0.0, 1 - tall / size.height)
+        return Box(left, top + tall / size.height, left + wide / size.width, top)
+    }
+
+    fun stopHiding() {
+        boxed?.result?.let { work?.discard(it.trial) }
+        boxed = null
+    }
+
+    fun keepHidden() {
+        val trial = boxed?.result?.trial ?: return
+        swap("Keeping it") { it.keep(trial) }
+        boxed = null
     }
 
     fun backToTyping() {
@@ -212,6 +277,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun close() {
         stopEditing()
+        hideMode(false)
         viewModelScope.launch { closeNow() }
     }
 

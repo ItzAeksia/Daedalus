@@ -96,10 +96,32 @@ class TextEditorTest {
     }
 
     @Test
+    fun `an underline follows its text, and a table line doesn't`() {
+        fun lines(file: File) = read(file) { t -> t.drawings.flatMap { it.shapes }.map { it.box }.filter { it.height < 1.5 } }
+        val before = lines(sample("underlined"))
+        val (_, file) = edit("underlined", "Terms", "Terms and conditions")
+        val after = lines(file)
+        val run = read(file) { t -> t.runs.first { "Terms" in it.text }.box }
+        assertTrue(after.any { abs(it.left - run.left) < 0.5 && abs(it.right - run.right) < 1.5 }, "$after should reach ${run.right}")
+        assertEquals(before.filter { it.width > 200 }, after.filter { it.width > 200 })
+    }
+
+    @Test
     fun `text can be deleted, and letters added at either end`() {
         assertContains(words(edit("statement", "Photography session", "Photography").second), "Photography")
         assertContains(words(edit("statement", "Travel", "Air Travel").second), "Air Travel")
         assertContains(words(edit("statement", "Travel", "Travel costs").second), "Travel costs")
+    }
+
+    @Test
+    fun `a whole line can be wiped`() {
+        for ((name, gone) in listOf("statement" to "Photography session", "invoice" to "£1,714.35", "letter" to "Tenancy notice")) {
+            val (_, file) = edit(name, gone, "")
+            assertTrue(words(file).none { gone in it }, name)
+            // Whatever shared its line has to stay put too.
+            fun others(from: File) = read(from) { t -> t.runs.filter { gone !in it.text }.map { Triple(it.text, (it.box.left * 100).toInt(), (it.box.bottom * 100).toInt()) }.sortedBy { it.toString() } }
+            assertEquals(others(sample(name)), others(file), name)
+        }
     }
 
     @Test

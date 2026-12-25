@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import io.github.itzaeksia.daedalus.BuildConfig
 import io.github.itzaeksia.daedalus.MainViewModel
 import io.github.itzaeksia.daedalus.data.Settings
+import io.github.itzaeksia.daedalus.pdf.Finish
 import io.github.itzaeksia.daedalus.theme.LocalShades
 import kotlinx.coroutines.delay
 
@@ -78,7 +79,8 @@ fun DaedalusRoot(model: MainViewModel, settings: Settings) {
                 "pdf" -> if (shown != null) {
                     BackHandler(onBack = ::leave)
                     ViewerScreen(
-                        shown, model.tapped, onBack = ::leave, onTap = model::tap, onUndo = model::undo, onRedo = model::redo,
+                        shown, model.tapped, model.boxed, model.hiding, onBack = ::leave, onTap = model::tap,
+                        onMode = model::hideMode, onBox = { page, box -> model.hide(page, box, Finish.BLEND) }, onUndo = model::undo, onRedo = model::redo,
                         onSave = { save.launch("${shown.name} edited.pdf") },
                     )
                 }
@@ -86,6 +88,9 @@ fun DaedalusRoot(model: MainViewModel, settings: Settings) {
             }
         }
         model.tapped?.let { tapped -> EditSheet(tapped, model.preview, shown?.signed == true, model.busy != null, model::tryChange, model::backToTyping, model::keep, model::stopEditing) }
+        model.boxed?.let { box ->
+            box.result?.let { HideSheet(box, it, shown?.signed == true, model.busy != null, { finish -> model.hide(box.page, box.place, finish) }, model::stopHiding, model::keepHidden) }
+        }
         Waiting(model.busy)
         Notice(model.message) { model.message = null }
     }
@@ -114,7 +119,7 @@ fun HomeScreen(onOpen: () -> Unit, onLook: () -> Unit) {
         ) {
             Labyrinth(listOf(Color.White.copy(alpha = 0.75f), Color.White), Modifier.padding(top = 10.dp).size(132.dp))
             Text("Fix a PDF", color = Color.White, style = MaterialTheme.typography.displaySmall)
-            Text("Open it, tap some text and change it.", color = Color.White, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            Text("Change the text, or hide something for good.", color = Color.White, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             Row(
                 Modifier.padding(top = 6.dp, bottom = 4.dp).clip(CircleShape).background(Color.White).clickable(onClick = onOpen).padding(horizontal = 26.dp, vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -130,7 +135,7 @@ fun HomeScreen(onOpen: () -> Unit, onLook: () -> Unit) {
         Card {
             Text("Test version ${BuildConfig.VERSION_NAME}", color = shades.text, style = MaterialTheme.typography.titleMedium)
             Text(
-                "This one is only for trying out text changes. Scans, pictures and right-to-left text can't be edited yet.",
+                "This one is for trying out text changes and hiding things. Adding new text, moving pages and signing come later.",
                 Modifier.padding(top = 4.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium,
             )
             Text("Made by ItzAeksia. Free and open source, no ads, and no internet access.", Modifier.padding(top = 8.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium)

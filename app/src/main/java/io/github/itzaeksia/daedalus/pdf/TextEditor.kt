@@ -1,12 +1,6 @@
 package io.github.itzaeksia.daedalus.pdf
 
-import com.tom_roush.pdfbox.cos.COSDictionary
-import com.tom_roush.pdfbox.cos.COSName
-import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.pdmodel.PDDocument
-import java.io.ByteArrayOutputStream
-import java.math.BigDecimal
-import java.math.RoundingMode
 import kotlin.math.abs
 
 enum class Side { LEFT, RIGHT }
@@ -29,6 +23,7 @@ class Change(
 
 /** Changes text by rewriting only the instructions that draw it. */
 class TextEditor(private val document: PDDocument, private val text: PageText, private val lookalikes: Lookalikes) {
+    private val changes = PageChanges(document, text)
 
     /** Changes a run to [wanted], touching only the letters that differ. Null if nothing changed. */
     fun change(run: Run, wanted: String): Change? {
@@ -175,6 +170,14 @@ class TextEditor(private val document: PDDocument, private val text: PageText, p
         }
         val newStart = (if (side == Side.RIGHT) start - growth else start) + opening
 
+        // Where each edge of the text was, and how far it's moved, for any underline that ends there.
+        val edges = ArrayList<Edge>()
+        val moved = if (side == Side.RIGHT) -growth else 0.0
+        for (l in lead) { edges += Edge(l, l.start, moved, true); edges += Edge(l, l.end, moved, false) }
+        edges += Edge(first, start, newStart - start, true)
+        edges += Edge(gone.last(), end, newStart + newWidth * zoom - end, false)
+        for (l in flow + marks) { val by = shift[l] ?: 0.0; edges += Edge(l, l.start, by, true); edges += Edge(l, l.end, by, false) }
+
         val added = pick?.embed(document, new)
         val touched = (gone + shift.keys).map { it.piece to it.instruction }.distinct()
         for ((piece, index) in touched) {
@@ -194,7 +197,7 @@ class TextEditor(private val document: PDDocument, private val text: PageText, p
                         val (standIn, bytes) = added!!
                         // How far the pen moves by itself after each letter.
                         val natural = points(new).map { pick.width(it.codePointAt(0)) * state.size + state.letterGap }
-                        writer.other(at, own(piece).addFont(standIn.cosObject), state.fontName, bytes, steps, natural)
+                        writer.other(at, changes.own(piece).addFont(standIn.cosObject), state.fontName, bytes, steps, natural)
                     }
                 }
                 if (l in gone) continue
@@ -202,15 +205,45 @@ class TextEditor(private val document: PDDocument, private val text: PageText, p
             }
             // Leave the pen exactly where it was, so whatever follows doesn't move.
             writer.moveTo(penAfter(piece.instructions[index], mine.first()))
-            piece.swaps[index] = lead(piece.instructions[index]) + writer.finish()
+            piece.swaps[index] = newLine(piece.instructions[index]) + writer.finish()
         }
-        touched.map { it.first }.distinct().forEach(::save)
+        moveUnderlines(edges)
+        changes.save()
 
         val stop = maxOf(gone.last().end, flow.lastOrNull()?.end ?: end, marks.lastOrNull()?.end ?: end) + maxOf(0.0, growth)
         return Change(
             pick?.label ?: font.name.substringAfter('+'), pick?.match ?: Match.EXACT, lost, side, squeezed, overflow,
             area(first, minOf(front, front + newStart - start) - 1.5, stop + 1.5), area(first, newStart, newStart + newWidth * zoom),
         )
+    }
+
+    private class Edge(val letter: Letter, val at: Double, val by: Double, val opens: Boolean)
+
+    /** Underlines are drawn separately from the words, so stretch and move the ones that belong to this text. */
+    private fun moveUnderlines(edges: List<Edge>) {
+        if (edges.all { abs(it.by) < 0.01 }) return
+        val like = edges.first().letter
+        for (drawing in text.drawings) {
+            if (!drawing.shown || drawing.clips || drawing.matrix.flat) continue
+            for (shape in drawing.shapes) {
+                if (!shape.straight) continue
+                val b = shape.box
+                val corners = listOf(b.left to b.bottom, b.right to b.bottom, b.left to b.top, b.right to b.top)
+                val along = corners.map { (x, y) -> like.along(x, y) }
+                val across = corners.map { (x, y) -> -like.dirY * x + like.dirX * y }
+                val thick = across.max() - across.min() + drawing.thickness
+                val middle = (across.max() + across.min()) / 2
+                fun near(at: Double, opens: Boolean) = edges.filter { e ->
+                    val rise = (middle - e.letter.height) / e.letter.size
+                    e.opens == opens && e.letter.text.isNotBlank() && thick < 0.14 * e.letter.size && (rise in -0.36..0.02 || rise in 0.18..0.45) && abs(e.at - at) < 0.3 * e.letter.size
+                }.minByOrNull { abs(it.at - at) }
+                // A line that ends somewhere else belongs to a table or a form, not to these words.
+                val from = near(along.min(), true) ?: continue
+                val to = near(along.max(), false) ?: continue
+                if (abs(from.by) < 0.01 && abs(to.by) < 0.01) continue
+                changes.stretch(drawing, shape, like, along.min(), along.max(), from.by, to.by)
+            }
+        }
     }
 
     /** The usual gap between letters on this line, as seen on the page. Nearly always none, but some text is set tight or loose. */
@@ -264,119 +297,9 @@ class TextEditor(private val document: PDDocument, private val text: PageText, p
         return Box(xs.min(), ys.min(), xs.max(), ys.max())
     }
 
-    private fun penAfter(op: Instruction, sample: Letter): Double = op.shown().sumOf { item ->
-        when (item) {
-            is Double -> -item / 1000 * sample.state.size
-            is Text -> sample.font.split(item.bytes).sumOf { sample.state.step(sample.font, it) }
-            else -> 0.0
-        }
-    }
-
-    /** The ' and " instructions also start a new line, so keep that part. */
-    private fun lead(op: Instruction): ByteArray = when (op.name) {
-        "'" -> "T* "
-        "\"" -> "${tidy(op.number(0))} Tw ${tidy(op.number(1))} Tc T* "
-        else -> ""
-    }.toByteArray(Charsets.ISO_8859_1)
-
-    /** A block such as a letterhead can be shared by many pages, so this page gets its own copy to change. */
-    private inner class Own(val holder: COSDictionary, val resources: COSDictionary) {
-        fun addFont(font: COSDictionary): String {
-            val fonts = resources.dict("Font") ?: COSDictionary().also { resources.setItem(COSName.FONT, it) }
-            fonts.entrySet().firstOrNull { it.value === font }?.let { return it.key.name }
-            var n = 1
-            while (fonts.containsKey("DaeF$n")) n++
-            fonts.setItem(COSName.getPDFName("DaeF$n"), font)
-            return "DaeF$n"
-        }
-    }
-
-    private val owned = HashMap<Piece, Own>()
-
-    private fun own(piece: Piece): Own = owned.getOrPut(piece) {
-        val holder = if (piece.parent == null) piece.holder else {
-            val parent = own(piece.parent)
-            val copy = document.document.createCOSStream()
-            for ((key, value) in piece.holder.entrySet()) if (key != COSName.LENGTH && key != COSName.FILTER && key != COSName.DECODE_PARMS) copy.setItem(key, value)
-            copy.createOutputStream(COSName.FLATE_DECODE).use { it.write(piece.data) }
-            parent.resources.dict("XObject")!!.setItem(COSName.getPDFName(piece.name!!), copy)
-            copy
-        }
-        val resources = COSDictionary(piece.resources)
-        for (kind in listOf("Font", "XObject")) resources.dict(kind)?.let { resources.setItem(COSName.getPDFName(kind), COSDictionary(it)) }
-        holder.setItem(COSName.RESOURCES, resources)
-        Own(holder, resources)
-    }
-
-    private fun save(piece: Piece) {
-        val out = ByteArrayOutputStream(piece.data.size + 512)
-        var at = 0
-        for ((index, bytes) in piece.swaps.toSortedMap()) {
-            val op = piece.instructions[index]
-            out.write(piece.data, at, op.start - at)
-            out.write(bytes)
-            at = op.end
-        }
-        out.write(piece.data, at, piece.data.size - at)
-        val holder = own(piece).holder
-        val stream = if (piece.parent == null) document.document.createCOSStream().also { holder.setItem(COSName.CONTENTS, it) } else holder as COSStream
-        stream.createOutputStream(COSName.FLATE_DECODE).use { it.write(out.toByteArray()) }
-    }
-
-    /** Writes show-text instructions, nudging the pen so each letter lands where it's told. */
-    private class Writer(private val size: Double) {
-        private val out = StringBuilder()
-        private val array = StringBuilder()
-        private val run = ByteArrayOutputStream()
-        private var pen = 0.0
-
-        fun letter(at: Double, bytes: ByteArray, step: Double) {
-            moveTo(at)
-            run.write(bytes)
-            pen += step
-        }
-
-        fun moveTo(at: Double) {
-            if (abs(at - pen) <= 1e-4 || size == 0.0) return
-            closeRun()
-            array.append(tidy(-(at - pen) / size * 1000)).append(' ')
-            pen = at
-        }
-
-        /** Letters from another font, two bytes each, then back to the font [back]. */
-        fun other(at: Double, font: String, back: String, bytes: ByteArray, steps: List<Double>, natural: List<Double>) {
-            moveTo(at)
-            closeArray()
-            out.append("/$font ${tidy(size)} Tf [")
-            steps.indices.forEach { i ->
-                out.append('<').append(hex(bytes.copyOfRange(2 * i, 2 * i + 2))).append('>')
-                if (abs(steps[i] - natural[i]) > 1e-4) out.append(tidy(-(steps[i] - natural[i]) / size * 1000))
-            }
-            out.append("] TJ /${escape(back)} ${tidy(size)} Tf ")
-            pen += steps.sum()
-        }
-
-        fun finish(): ByteArray { closeArray(); return out.toString().trimEnd().toByteArray(Charsets.ISO_8859_1) }
-
-        private fun closeRun() {
-            if (run.size() > 0) array.append('<').append(hex(run.toByteArray())).append('>')
-            run.reset()
-        }
-
-        private fun closeArray() {
-            closeRun()
-            if (array.isNotEmpty()) out.append('[').append(array).append("] TJ ")
-            array.clear()
-        }
-
-        private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02X".format(it) }
-        private fun escape(name: String) = name.map { if (it.code in 33..126 && it !in "#/()<>[]{}%") it.toString() else "#%02X".format(it.code) }.joinToString("")
-    }
-
     private companion object {
         const val GAP = 0.25
         val AMOUNT = Regex("[-+(]?[£$€]?[-+]?[\\d,]+\\.\\d\\d\\)?")
-        fun tidy(n: Double): String = BigDecimal(n).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
     }
 }
 

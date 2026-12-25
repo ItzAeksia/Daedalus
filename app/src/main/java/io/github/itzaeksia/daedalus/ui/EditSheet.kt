@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -88,13 +89,13 @@ private fun Compare(made: Preview, busy: Boolean, onRetype: () -> Unit, onKeep: 
 }
 
 @Composable
-private fun Snippet(title: String, picture: ImageBitmap) {
+internal fun Snippet(title: String, picture: ImageBitmap) {
     val shades = LocalShades.current
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(title, color = shades.muted, style = MaterialTheme.typography.labelMedium)
         Image(
-            picture, "$title the change", Modifier.fillMaxWidth().clip(TileShape).border(1.dp, shades.line, TileShape).background(Color.White),
-            contentScale = ContentScale.FillWidth,
+            picture, "$title the change", Modifier.fillMaxWidth().heightIn(max = 230.dp).clip(TileShape).border(1.dp, shades.line, TileShape).background(Color.White),
+            contentScale = ContentScale.Fit,
         )
     }
 }
@@ -112,7 +113,7 @@ fun notes(change: Change): List<Pair<String, Boolean>> = buildList {
 }
 
 @Composable
-private fun Note(glyph: Glyph, text: String, warn: Boolean) {
+internal fun Note(glyph: Glyph, text: String, warn: Boolean) {
     val shades = LocalShades.current
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
         GlyphIcon(glyph, if (warn) shades.warn else shades.link, Modifier.padding(top = 1.dp), size = 20.dp)

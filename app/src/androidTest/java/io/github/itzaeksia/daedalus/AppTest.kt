@@ -13,10 +13,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.itzaeksia.daedalus.data.Settings
+import io.github.itzaeksia.daedalus.pdf.Finish
 import io.github.itzaeksia.daedalus.pdf.PdfFile
 import io.github.itzaeksia.daedalus.pdf.Sheet
 import io.github.itzaeksia.daedalus.theme.Palette
@@ -119,6 +122,49 @@ class AppTest {
         wait { model.message != null }
         assertTrue(model.message!!, "scan" in model.message!!)
         picture("7-scan")
+    }
+
+    private fun drag(left: Double, top: Double, right: Double, bottom: Double) {
+        compose.onNodeWithTag("page0").performTouchInput {
+            swipe(Offset((left * width).toFloat(), (top * height).toFloat()), Offset((right * width).toFloat(), (bottom * height).toFloat()), 400)
+        }
+        wait { model.busy == null }
+    }
+
+    @Test
+    fun hideOnAScan() {
+        open(sample("scan-with-words"))
+        compose.onNodeWithText("Hide").performClick()
+        compose.onNodeWithText("Drag a box over what you want to hide").assertIsDisplayed()
+        picture("11-hide-mode")
+        drag(0.12, 0.10, 0.60, 0.165)
+        assertTrue(model.message.orEmpty(), model.boxed?.result != null)
+        assertTrue(model.boxed!!.result!!.hidden.words.isNotEmpty())
+        picture("12-hide-blend")
+        compose.onNodeWithText("Black bar").performClick()
+        wait { model.busy == null && model.boxed?.result?.hidden?.finish == Finish.BAR }
+        picture("13-hide-bar")
+        compose.onNodeWithText("Blend in").performClick()
+        wait { model.busy == null && model.boxed?.result?.hidden?.finish == Finish.BLEND }
+        compose.onNodeWithText("Keep it").performScrollTo().performClick()
+        wait { model.busy == null && model.shown?.canUndo == true }
+        assertNull(model.boxed)
+        picture("14-hidden")
+        compose.onNodeWithContentDescription("Undo").performClick()
+        wait { model.busy == null && model.shown?.canRedo == true }
+    }
+
+    @Test
+    fun hideNothingThenEditAgain() {
+        val file = sample("private")
+        open(file)
+        compose.onNodeWithText("Hide").performClick()
+        drag(0.70, 0.80, 0.90, 0.88)
+        assertEquals("There's nothing in that box to hide.", model.message)
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("Edit text").performClick()
+        tap(file, "Account holder")
+        compose.onNodeWithText("Change the text").assertIsDisplayed()
     }
 
     @Test

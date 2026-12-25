@@ -26,10 +26,10 @@ class PdfFile private constructor(private val document: PDDocument, private val 
 
     fun text(page: Int) = PageText(document.getPage(page))
 
-    fun editor(text: PageText): TextEditor {
-        if (!changesAllowed) throw CannotEdit("The person who made this PDF locked it against changes.")
-        return TextEditor(document, text, lookalikes)
-    }
+    fun editor(text: PageText): TextEditor { checkAllowed(); return TextEditor(document, text, lookalikes) }
+    fun hider(text: PageText): Hider { checkAllowed(); return Hider(document, text) }
+
+    private fun checkAllowed() { if (!changesAllowed) throw CannotEdit(LOCKED) }
 
     fun save(to: File) {
         if (document.isEncrypted) {
@@ -58,6 +58,8 @@ class PdfFile private constructor(private val document: PDDocument, private val 
     override fun close() = document.close()
 
     companion object {
+        const val LOCKED = "Whoever made this PDF locked it against changes."
+
         fun open(file: File, lookalikes: Lookalikes, password: String = ""): PdfFile = try {
             PdfFile(PDDocument.load(file, password, MemoryUsageSetting.setupMixed(48L * 1024 * 1024)), password, lookalikes)
         } catch (e: InvalidPasswordException) {
