@@ -4,7 +4,7 @@ A PDF editor for Android. Open a PDF, tap some text and change it. No ads, no ac
 
 Daedalus is named after the craftsman of Greek myth who built the labyrinth. The icon is delta, the first letter of his name, with a way in to the middle.
 
-> **Test version.** 0.0.2 is for trying out text changes and hiding things on real PDFs. Get the APK from [Releases](https://github.com/ItzAeksia/Daedalus/releases).
+> **Test version.** 0.0.3 is for trying out text changes and hiding things on real PDFs. Get the APK from [Releases](https://github.com/ItzAeksia/Daedalus/releases).
 
 ## What it does now
 

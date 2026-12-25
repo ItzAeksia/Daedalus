@@ -8,11 +8,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -198,21 +199,25 @@ private fun OnePage(pages: Pages, index: Int, width: Int, marked: Area?, hiding:
             .testTag("page$index").semantics { contentDescription = "Page ${index + 1}" }
             .pointerInput(index, hiding) {
                 if (!hiding) return@pointerInput detectTapGestures { tap(index, it.x / this.size.width, it.y / this.size.height) }
-                var from = Offset.Zero
-                var to = Offset.Zero
-                detectDragGestures(
-                    onDragStart = { from = it; to = it },
-                    onDragCancel = { drawn = null },
-                    onDragEnd = {
-                        drawn?.let { if (abs(to.x - from.x) > 6.dp.toPx() && abs(to.y - from.y) > 4.dp.toPx()) finish(index, it) }
-                        drawn = null
-                    },
-                ) { change, moved ->
-                    change.consume()
-                    to += moved
+                fun area(from: Offset, to: Offset): Area {
                     fun u(x: Float) = (x / this.size.width).coerceIn(0f, 1f).toDouble()
                     fun v(y: Float) = (y / this.size.height).coerceIn(0f, 1f).toDouble()
-                    drawn = Area(u(minOf(from.x, to.x)), v(maxOf(from.y, to.y)), u(maxOf(from.x, to.x)), v(minOf(from.y, to.y)))
+                    return Area(u(minOf(from.x, to.x)), v(maxOf(from.y, to.y)), u(maxOf(from.x, to.x)), v(minOf(from.y, to.y)))
+                }
+                awaitEachGesture {
+                    // The box starts where the finger landed, not where it was first seen to move.
+                    val from = awaitFirstDown().position
+                    val moving = awaitTouchSlopOrCancellation(currentEvent.changes.first().id) { change, _ -> change.consume() } ?: return@awaitEachGesture
+                    var to = moving.position
+                    drawn = area(from, to)
+                    val finished = drag(moving.id) { change ->
+                        change.consume()
+                        to = change.position
+                        drawn = area(from, to)
+                    }
+                    val done = drawn
+                    drawn = null
+                    if (finished && done != null && abs(to.x - from.x) > 6.dp.toPx() && abs(to.y - from.y) > 4.dp.toPx()) finish(index, done)
                 }
             },
     ) {

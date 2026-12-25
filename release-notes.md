@@ -8,6 +8,7 @@
 
 **Fixed**
 
+- The box now starts exactly where you first touch. In 0.0.2 it started slightly late, so use this version instead
 - Changing a logo or block that's drawn more than once on a page no longer changes every copy of it
 
 Please try Hide on scans with coloured, shaded or creased paper, and check the result in a print preview. Your original is never touched.

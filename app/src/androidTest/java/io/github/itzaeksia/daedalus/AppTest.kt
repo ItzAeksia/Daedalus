@@ -34,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.abs
 
 /** The app as a person uses it, from opening a PDF to saving the copy. */
 @RunWith(AndroidJUnit4::class)
@@ -50,7 +51,12 @@ class AppTest {
     @After
     fun putLooksBack() = compose.runOnUiThread { model.change { Settings() } }
 
-    private fun wait(what: () -> Boolean) = compose.waitUntil(30_000) { what() }
+    private fun wait(what: () -> Boolean) = try {
+        compose.waitUntil(30_000) { what() }
+    } catch (e: Throwable) {
+        keepScreen("failed-${System.currentTimeMillis() % 100000}")
+        throw e
+    }
     private fun picture(name: String) { compose.waitForIdle(); Thread.sleep(700); compose.waitForIdle(); keepScreen(name) }
 
     private fun open(file: File) {
@@ -139,7 +145,9 @@ class AppTest {
         compose.onNodeWithText("Hide").performClick()
         compose.onNodeWithText("Drag a box over what you want to hide").assertIsDisplayed()
         picture("11-hide-mode")
-        drag(0.12, 0.10, 0.60, 0.165)
+        drag(0.09, 0.098, 0.60, 0.165)
+        // The box has to match the finger, or the edge someone aimed at is missed.
+        model.boxed!!.place.let { assertTrue("${it.left} ${it.top} ${it.right} ${it.bottom}", abs(it.left - 0.09) < 0.01 && abs(it.top - 0.098) < 0.01 && abs(it.right - 0.6) < 0.01 && abs(it.bottom - 0.165) < 0.01) }
         assertTrue(model.message.orEmpty(), model.boxed?.result != null)
         assertTrue(model.boxed!!.result!!.hidden.words.isNotEmpty())
         picture("12-hide-blend")
@@ -152,11 +160,11 @@ class AppTest {
         wait { model.busy == null && model.shown?.canUndo == true }
         assertNull(model.boxed)
         // What's on screen, not only in the file: no ink left inside the box, and it comes back with undo.
-        wait { inkOnScreen(0.14, 0.11, 0.58, 0.16) == 0 }
+        wait { inkOnScreen(0.10, 0.11, 0.58, 0.155) == 0 }
         picture("14-hidden")
         compose.onNodeWithContentDescription("Undo").performClick()
         wait { model.busy == null && model.shown?.canRedo == true }
-        wait { inkOnScreen(0.14, 0.11, 0.58, 0.16) > 50 }
+        wait { inkOnScreen(0.10, 0.11, 0.58, 0.155) > 50 }
     }
 
     private fun inkOnScreen(left: Double, top: Double, right: Double, bottom: Double): Int {
