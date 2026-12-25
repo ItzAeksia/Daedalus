@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.daedalus.pdf.FontShopTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:53:43.118Z" hostname="runnervmee2he" time="0.069">
+  <properties/>
+  <testcase name="font names turn into the names sites use" classname="io.github.itzaeksia.daedalus.pdf.FontShopTest" time="0.011"/>
+  <testcase name="only real fonts are kept" classname="io.github.itzaeksia.daedalus.pdf.FontShopTest" time="0.012"/>
+  <testcase name="an added font is used for the PDFs that ask for it, and can be removed" classname="io.github.itzaeksia.daedalus.pdf.FontShopTest" time="0.02"/>
+  <testcase name="says why when there's nothing" classname="io.github.itzaeksia.daedalus.pdf.FontShopTest" time="0.007"/>
+  <testcase name="tries each site in turn and keeps what it finds" classname="io.github.itzaeksia.daedalus.pdf.FontShopTest" time="0.019"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

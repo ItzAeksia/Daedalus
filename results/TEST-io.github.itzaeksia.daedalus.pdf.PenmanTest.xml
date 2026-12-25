@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.daedalus.pdf.PenmanTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:53:45.380Z" hostname="runnervmee2he" time="2.487">
+  <properties/>
+  <testcase name="a chosen font is used, and not knowing the old words is owned up to" classname="io.github.itzaeksia.daedalus.pdf.PenmanTest" time="0.324"/>
+  <testcase name="real text and empty paper are refused" classname="io.github.itzaeksia.daedalus.pdf.PenmanTest" time="0.008"/>
+  <testcase name="the right font is recognised and copied" classname="io.github.itzaeksia.daedalus.pdf.PenmanTest" time="1.643"/>
+  <testcase name="tilted words stay tilted" classname="io.github.itzaeksia.daedalus.pdf.PenmanTest" time="0.179"/>
+  <testcase name="a scan that can be searched finds the new words, not the old ones" classname="io.github.itzaeksia.daedalus.pdf.PenmanTest" time="0.332"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

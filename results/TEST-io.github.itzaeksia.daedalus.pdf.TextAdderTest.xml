@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.daedalus.pdf.TextAdderTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:53:49.776Z" hostname="runnervmee2he" time="0.046">
+  <properties/>
+  <testcase name="missing letters and text off the page are owned up to" classname="io.github.itzaeksia.daedalus.pdf.TextAdderTest" time="0.017"/>
+  <testcase name="new text lands where it was tapped and the rest stays" classname="io.github.itzaeksia.daedalus.pdf.TextAdderTest" time="0.019"/>
+  <testcase name="text is the right way up on a turned page" classname="io.github.itzaeksia.daedalus.pdf.TextAdderTest" time="0.01"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

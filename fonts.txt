@@ -1,0 +1,6 @@
+Open Sans: Added Open Sans from Fontsource.
+Calibri: Calibri has to be paid for, so it isn't on the free font sites. Carlito is built in and has the same letter widths. If you have the real font file, you can add it yourself.
+Nosuchfontatall: None of the three font sites has “Nosuchfontatall”. Check the spelling, or add the font file yourself.
+FONTSOURCE alone: 4
+GOOGLE alone: 4
+SQUIRREL alone: 12

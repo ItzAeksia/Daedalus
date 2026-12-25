@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.daedalus.pdf.PhotoTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:53:47.869Z" hostname="runnervmee2he" time="1.905">
+  <properties/>
+  <testcase name="finds a page on dark, coloured and pale tables" classname="io.github.itzaeksia.daedalus.pdf.PhotoTest" time="1.606"/>
+  <testcase name="a photo becomes a one-page PDF" classname="io.github.itzaeksia.daedalus.pdf.PhotoTest" time="0.004"/>
+  <testcase name="doesn't invent a page" classname="io.github.itzaeksia.daedalus.pdf.PhotoTest" time="0.094"/>
+  <testcase name="flattening, turning and evening the light" classname="io.github.itzaeksia.daedalus.pdf.PhotoTest" time="0.201"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

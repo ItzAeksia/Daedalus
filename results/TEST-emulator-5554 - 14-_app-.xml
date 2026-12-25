@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="io.github.itzaeksia.daedalus.AppTest" tests="23" failures="0" errors="0" skipped="0" time="86.469" timestamp="2026-12-25T07:56:46" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 14" />
+    <property name="flavor" value="" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="straightenAPhoto" classname="io.github.itzaeksia.daedalus.AppTest" time="6.422" />
+  <testcase name="hideOnAScan" classname="io.github.itzaeksia.daedalus.AppTest" time="9.628" />
+  <testcase name="changeWordsInAPhoto" classname="io.github.itzaeksia.daedalus.AppTest" time="11.329" />
+  <testcase name="addText" classname="io.github.itzaeksia.daedalus.AppTest" time="4.344" />
+  <testcase name="changeKeepUndoSave" classname="io.github.itzaeksia.daedalus.AppTest" time="6.101" />
+  <testcase name="hideNothingThenEditAgain" classname="io.github.itzaeksia.daedalus.AppTest" time="1.382" />
+  <testcase name="findFonts" classname="io.github.itzaeksia.daedalus.AppTest" time="14.877" />
+  <testcase name="largeTextAndLightTheme" classname="io.github.itzaeksia.daedalus.AppTest" time="3.939" />
+  <testcase name="passwordThenScan" classname="io.github.itzaeksia.daedalus.AppTest" time="3.136" />
+  <testcase name="notAPdf" classname="io.github.itzaeksia.daedalus.AppTest" time="0.308" />
+  <testcase name="longFile" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="4.341" />
+  <testcase name="hideText" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="1.782" />
+  <testcase name="standardFont" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="0.931" />
+  <testcase name="amount" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="0.926" />
+  <testcase name="hideOnTurnedPage" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="1.053" />
+  <testcase name="turned" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="0.555" />
+  <testcase name="withPassword" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="1.355" />
+  <testcase name="date" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="1.005" />
+  <testcase name="latex" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="1.105" />
+  <testcase name="hideOnScan" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="3.865" />
+  <testcase name="lockedByOwner" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="1.679" />
+  <testcase name="invoice" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="1.079" />
+  <testcase name="hideOnStrips" classname="io.github.itzaeksia.daedalus.EditOnPhoneTest" time="3.587" />
+</testsuite>

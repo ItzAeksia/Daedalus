@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.daedalus.pdf.HiderTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:53:43.189Z" hostname="runnervmee2he" time="2.183">
+  <properties/>
+  <testcase name="an opened JPEG goes back together exactly" classname="io.github.itzaeksia.daedalus.pdf.HiderTest" time="0.299"/>
+  <testcase name="an empty box says so" classname="io.github.itzaeksia.daedalus.pdf.HiderTest" time="0.04"/>
+  <testcase name="hidden words are gone from every part of the file" classname="io.github.itzaeksia.daedalus.pdf.HiderTest" time="0.082"/>
+  <testcase name="links and form boxes go too" classname="io.github.itzaeksia.daedalus.pdf.HiderTest" time="0.208"/>
+  <testcase name="a black bar covers a space that's really empty" classname="io.github.itzaeksia.daedalus.pdf.HiderTest" time="0.059"/>
+  <testcase name="a scan in strips is one picture" classname="io.github.itzaeksia.daedalus.pdf.HiderTest" time="0.73"/>
+  <testcase name="paper is matched, and the rest of the scan isn't touched" classname="io.github.itzaeksia.daedalus.pdf.HiderTest" time="0.45"/>
+  <testcase name="one of two matching logos can be hidden" classname="io.github.itzaeksia.daedalus.pdf.HiderTest" time="0.007"/>
+  <testcase name="a black bar lands on the words even when the page is drawn at another scale" classname="io.github.itzaeksia.daedalus.pdf.HiderTest" time="0.024"/>
+  <testcase name="a tinted row keeps its tint, and a signature goes" classname="io.github.itzaeksia.daedalus.pdf.HiderTest" time="0.008"/>
+  <testcase name="a scan loses the words behind it as well" classname="io.github.itzaeksia.daedalus.pdf.HiderTest" time="0.27"/>
+  <testcase name="a hidden picture isn't left behind in a shared list" classname="io.github.itzaeksia.daedalus.pdf.HiderTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

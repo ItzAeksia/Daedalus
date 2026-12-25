@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.itzaeksia.daedalus.pdf.TextEditorTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-25T07:53:49.825Z" hostname="runnervmee2he" time="0.446">
+  <properties/>
+  <testcase name="amounts in a column keep their right edge" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.019"/>
+  <testcase name="scans are refused" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.001"/>
+  <testcase name="undoing leaves nothing behind in the page" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.003"/>
+  <testcase name="new letters keep the line's own spacing" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.02"/>
+  <testcase name="passwords and owners' limits are respected" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.213"/>
+  <testcase name="a date keeps the PDF's own font" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.015"/>
+  <testcase name="font names that aren't Unicode survive" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.004"/>
+  <testcase name="letters nobody has are refused, not guessed" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.001"/>
+  <testcase name="text can be deleted, and letters added at either end" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.009"/>
+  <testcase name="an underline follows its text, and a table line doesn't" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.006"/>
+  <testcase name="missing letters use a twin for the whole word" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.028"/>
+  <testcase name="turned pages, long files and older LaTeX all work" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.076"/>
+  <testcase name="the original is never written to" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.005"/>
+  <testcase name="an old LaTeX font gets a serif stand-in" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.011"/>
+  <testcase name="taps find the text on straight and turned pages" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.006"/>
+  <testcase name="a whole line can be wiped" classname="io.github.itzaeksia.daedalus.pdf.TextEditorTest" time="0.027"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
