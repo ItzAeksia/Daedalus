@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.itzaeksia.daedalus.BuildConfig
 import io.github.itzaeksia.daedalus.MainViewModel
@@ -113,7 +114,7 @@ fun HomeScreen(onOpen: () -> Unit, onLook: () -> Unit) {
         ) {
             Labyrinth(listOf(Color.White.copy(alpha = 0.75f), Color.White), Modifier.padding(top = 10.dp).size(132.dp))
             Text("Fix a PDF", color = Color.White, style = MaterialTheme.typography.displaySmall)
-            Text("Open it, tap some text and change it.", color = Color.White, style = MaterialTheme.typography.bodyLarge)
+            Text("Open it, tap some text and change it.", color = Color.White, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             Row(
                 Modifier.padding(top = 6.dp, bottom = 4.dp).clip(CircleShape).background(Color.White).clickable(onClick = onOpen).padding(horizontal = 26.dp, vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -155,7 +156,7 @@ private fun OnePage(pages: Pages, index: Int, width: Int, tapped: Tapped?, onTap
     LaunchedEffect(pages, index, width) { withContext(Dispatchers.IO) { pages.draw(index, width) }?.let { picture = it } }
     val tap by rememberUpdatedState(onTap)
     Box(
-        Modifier.fillMaxWidth().aspectRatio(size.width.toFloat() / size.height).background(Color.White)
+        Modifier.fillMaxWidth().aspectRatio(size.width.toFloat() / size.height).background(Color.White).border(1.dp, shades.line)
             .testTag("page$index").semantics { contentDescription = "Page ${index + 1}" }
             .pointerInput(index) { detectTapGestures { tap(index, it.x / this.size.width, it.y / this.size.height) } },
     ) {

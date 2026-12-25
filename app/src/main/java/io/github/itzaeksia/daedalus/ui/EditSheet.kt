@@ -101,10 +101,11 @@ private fun Snippet(title: String, picture: ImageBitmap) {
 
 /** What was done to fit the change in, in plain words. True marks something to look at closely. */
 fun notes(change: Change): List<Pair<String, Boolean>> = buildList {
+    val lacking = "This PDF's font doesn't include ${change.missing.codePoints().toArray().joinToString(", ") { String(Character.toChars(it)) }}"
     when (change.match) {
         Match.EXACT -> add("Uses the PDF's own font" to false)
-        Match.TWIN -> add("The PDF doesn't include every letter you typed (${change.missing}), so this uses ${change.font}, a free font with the same letter widths" to false)
-        Match.CLOSE -> add("The PDF doesn't include every letter you typed (${change.missing}), so this uses ${change.font}, the closest font Daedalus has. It may look a little different" to true)
+        Match.TWIN -> add("$lacking, so this uses ${change.font}, a free font with the same letter widths" to false)
+        Match.CLOSE -> add("$lacking, so this uses ${change.font}, the closest font Daedalus has. It may look a little different" to true)
     }
     if (change.squeezed) add("The words after it were moved slightly closer together to fit" to false)
     if (change.overflow > 0) add("It's a bit long for the space. Check the end of the line" to true)

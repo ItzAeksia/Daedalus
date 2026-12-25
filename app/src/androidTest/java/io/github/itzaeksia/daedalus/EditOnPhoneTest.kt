@@ -1,5 +1,6 @@
 package io.github.itzaeksia.daedalus
 
+import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.itzaeksia.daedalus.pdf.Match
@@ -32,12 +33,10 @@ class EditOnPhoneTest {
             var inside = 0
             var outside = 0
             for (y in 0 until before.height) for (x in 0 until before.width) {
-                val a = before.getPixel(x, y)
-                val b = after.getPixel(x, y)
-                if (abs(Color.red(a) - Color.red(b)) + abs(Color.green(a) - Color.green(b)) + abs(Color.blue(a) - Color.blue(b)) < 180) continue
+                if (same(before.getPixel(x, y), after.getPixel(x, y))) continue
                 val u = x.toDouble() / before.width
                 val v = y.toDouble() / before.height
-                if (u in part.left - 0.005..part.right + 0.005 && v in part.top - 0.005..part.bottom + 0.005) inside++ else outside++
+                if (u in part.left - 0.005..part.right + 0.005 && v in part.top - 0.005..part.bottom + 0.005) inside++ else if (!nudged(before, after, x, y)) outside++
             }
             assertTrue("$name: nothing changed", inside > 0)
             assertTrue("$name: $outside dots changed elsewhere on the page", outside < 30)
@@ -45,6 +44,14 @@ class EditOnPhoneTest {
             work.undo()
             assertEquals(original, work.file)
         }
+    }
+
+    private fun same(a: Int, b: Int) = abs(Color.red(a) - Color.red(b)) + abs(Color.green(a) - Color.green(b)) + abs(Color.blue(a) - Color.blue(b)) < 180
+
+    /** Old LaTeX letters are tiny pictures that snap to whole dots, so rounding alone can put one a single dot away. */
+    private fun nudged(before: Bitmap, after: Bitmap, x: Int, y: Int): Boolean {
+        val now = after.getPixel(x, y)
+        return (-1..1).any { dx -> (-1..1).any { dy -> x + dx in 0 until before.width && y + dy in 0 until before.height && same(before.getPixel(x + dx, y + dy), now) } }
     }
 
     private fun find(file: File, page: Int, text: String, password: String): Pair<Double, Double> =
