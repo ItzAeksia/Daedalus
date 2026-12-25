@@ -2,7 +2,9 @@ package io.github.itzaeksia.daedalus
 
 import android.net.Uri
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -49,7 +51,7 @@ class AppTest {
     fun putLooksBack() = compose.runOnUiThread { model.change { Settings() } }
 
     private fun wait(what: () -> Boolean) = compose.waitUntil(30_000) { what() }
-    private fun picture(name: String) { compose.waitForIdle(); Thread.sleep(700); keepScreen(name) }
+    private fun picture(name: String) { compose.waitForIdle(); Thread.sleep(700); compose.waitForIdle(); keepScreen(name) }
 
     private fun open(file: File) {
         compose.runOnUiThread { model.open(Uri.fromFile(file)) }
@@ -149,9 +151,21 @@ class AppTest {
         compose.onNodeWithText("Keep it").performScrollTo().performClick()
         wait { model.busy == null && model.shown?.canUndo == true }
         assertNull(model.boxed)
+        // What's on screen, not only in the file: no ink left inside the box, and it comes back with undo.
+        wait { inkOnScreen(0.14, 0.11, 0.58, 0.16) == 0 }
         picture("14-hidden")
         compose.onNodeWithContentDescription("Undo").performClick()
         wait { model.busy == null && model.shown?.canRedo == true }
+        wait { inkOnScreen(0.14, 0.11, 0.58, 0.16) > 50 }
+    }
+
+    private fun inkOnScreen(left: Double, top: Double, right: Double, bottom: Double): Int {
+        compose.waitForIdle()
+        val page = compose.onNodeWithTag("page0").captureToImage().asAndroidBitmap()
+        var dark = 0
+        for (y in (top * page.height).toInt() until (bottom * page.height).toInt()) for (x in (left * page.width).toInt() until (right * page.width).toInt())
+            if (android.graphics.Color.green(page.getPixel(x, y)) < 170) dark++
+        return dark
     }
 
     @Test
