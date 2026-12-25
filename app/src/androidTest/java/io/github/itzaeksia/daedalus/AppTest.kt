@@ -12,7 +12,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
@@ -186,9 +188,9 @@ class AppTest {
         assertNull(model.message)
         assertEquals("Liberation Sans", model.rewriting!!.result!!.made.label)
         picture("17-photo-compare")
-        compose.onNodeWithText("Caladea").performScrollTo().performClick()
+        compose.onNodeWithText("Caladea").performSemanticsAction(SemanticsActions.OnClick)
         wait { model.busy == null && model.rewriting?.result?.made?.family == "Caladea" }
-        compose.onNodeWithText("Best match").performScrollTo().performClick()
+        compose.onNodeWithText("Best match").performSemanticsAction(SemanticsActions.OnClick)
         wait { model.busy == null && model.rewriting?.result?.made?.family == "Liberation Sans" }
         compose.onNodeWithText("Keep it").performScrollTo().performClick()
         wait { model.busy == null && model.shown?.canUndo == true }
@@ -237,7 +239,7 @@ class AppTest {
         compose.onNodeWithTag("page0").performTouchInput { click(Offset(0.3f * width, 0.5f * height)) }
         wait { model.busy == null && model.placing != null }
         compose.onNodeWithText("Your text").performTextInput("Paid, thank you")
-        compose.onNodeWithContentDescription("Pink").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Pink").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithContentDescription("Bigger").performScrollTo().performClick()
         picture("21-add-typing")
         compose.onNodeWithText("See it on the page").performScrollTo().performClick()

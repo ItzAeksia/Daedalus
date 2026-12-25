@@ -1,8 +1,5 @@
 package io.github.itzaeksia.daedalus.pdf
 
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 import kotlin.test.assertContains
@@ -10,6 +7,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /** The sites are played by made-up answers, so these run without the internet. */
 class FontShopTest {
@@ -45,6 +45,7 @@ class FontShopTest {
         asked.clear()
         assertContains(assertIs<Hunt.Nothing>(shop { real }.find("Calibri-Bold")).why, "Carlito")
         assertTrue(asked.isEmpty(), "no point asking for a font that isn't free")
+        assertEquals(listOf("OpenSans-Bold"), listOf("ABCDEF+Helvetica", "Carlito-Bold", "OpenSans-Bold").filter(FontShop::worthAsking))
         assertContains(assertIs<Hunt.Nothing>(shop { null }.find("Nosuchfont")).why, "spelling")
         assertContains(assertIs<Hunt.Nothing>(shop { throw IOException() }.find("Lato")).why, "connection")
     }

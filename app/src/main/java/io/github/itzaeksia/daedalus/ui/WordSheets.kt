@@ -2,6 +2,7 @@ package io.github.itzaeksia.daedalus.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -133,8 +132,8 @@ fun AddSheet(now: Placing, families: List<String>, signed: Boolean, busy: Boolea
             { if (!busy) change(new.copy(bold = it)) }, { if (!busy) change(new.copy(slanted = it)) },
             { by -> if (!busy) change(new.copy(size = (new.size + by * if (new.size >= 24) 2 else 1).coerceIn(4.0, 144.0))) },
         )
-        LazyRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(COLOURS) { (name, colour) ->
+        Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((name, colour) in COLOURS) {
                 val on = new.colour == colour
                 Box(
                     Modifier.size(48.dp).clip(CircleShape).border(if (on) 3.dp else 1.dp, if (on) shades.main else shades.line, CircleShape)

@@ -109,7 +109,7 @@ fun ViewerScreen(
             Modifier.clip(CircleShape).background(shades.raised).padding(horizontal = 18.dp, vertical = 9.dp),
             color = shades.text, style = MaterialTheme.typography.bodyMedium,
         )
-        Row(Modifier.clip(CircleShape).background(shades.raised).border(1.dp, shades.line, CircleShape).padding(5.dp).selectableGroup()) {
+        Row(Modifier.padding(horizontal = 6.dp).clip(CircleShape).background(shades.raised).border(1.dp, shades.line, CircleShape).horizontalScroll(rememberScrollState()).padding(5.dp).selectableGroup()) {
             ModePill(Glyph.EDIT, "Edit text", tool == Tool.EDIT) { onTool(Tool.EDIT) }
             ModePill(Glyph.TEXT, "Add text", tool == Tool.ADD) { onTool(Tool.ADD) }
             ModePill(Glyph.HIDE, "Hide", tool == Tool.HIDE) { onTool(Tool.HIDE) }

@@ -173,8 +173,8 @@ fun HomeScreen(onOpen: () -> Unit, onPhoto: () -> Unit, onCamera: () -> Unit, on
             Text("Got it on paper?", color = shades.text, style = MaterialTheme.typography.titleMedium)
             Text("Photograph a page. Daedalus straightens it, and you can change the words in it.", Modifier.padding(top = 4.dp, bottom = 12.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuietButton("Take a photo", Modifier.weight(1f), Glyph.CAMERA, onClick = onCamera)
-                QuietButton("Pick a photo", Modifier.weight(1f), Glyph.PHOTO, onClick = onPhoto)
+                QuietButton("Camera", Modifier.weight(1f), Glyph.CAMERA, onClick = onCamera)
+                QuietButton("Gallery", Modifier.weight(1f), Glyph.PHOTO, onClick = onPhoto)
             }
         }
         Card {

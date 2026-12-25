@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +17,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -59,17 +58,15 @@ fun FontRow(families: List<String>, chosen: String?, first: String?, onPick: (St
     val shades = LocalShades.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Font", color = shades.muted, style = MaterialTheme.typography.labelMedium)
-        LazyRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (first != null) item { Choice(first, chosen == null) { onPick(null) } }
-            items(families) { name -> Choice(name, chosen == name) { onPick(name) } }
-            item {
-                Row(
-                    Modifier.heightIn(min = 48.dp).clip(CircleShape).border(1.dp, shades.line, CircleShape).clickable(role = Role.Button, onClick = onMore).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    GlyphIcon(Glyph.PLUS, shades.link, size = 18.dp)
-                    Text("Get more", color = shades.link, style = MaterialTheme.typography.labelLarge)
-                }
+        Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (first != null) Choice(first, chosen == null) { onPick(null) }
+            for (name in families) Choice(name, chosen == name) { onPick(name) }
+            Row(
+                Modifier.heightIn(min = 48.dp).clip(CircleShape).border(1.dp, shades.line, CircleShape).clickable(role = Role.Button, onClick = onMore).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                GlyphIcon(Glyph.PLUS, shades.link, size = 18.dp)
+                Text("Get more", color = shades.link, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

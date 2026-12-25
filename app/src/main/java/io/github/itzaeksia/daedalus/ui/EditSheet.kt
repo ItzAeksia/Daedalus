@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import io.github.itzaeksia.daedalus.Tapped
 import io.github.itzaeksia.daedalus.Tried
 import io.github.itzaeksia.daedalus.pdf.Change
+import io.github.itzaeksia.daedalus.pdf.FontShop
 import io.github.itzaeksia.daedalus.pdf.Match
 import io.github.itzaeksia.daedalus.theme.LocalShades
 
@@ -82,7 +83,7 @@ private fun Compare(made: Tried<Change>, busy: Boolean, families: List<String>, 
     Snippet("Before", made.before)
     Snippet("After", made.after)
     for ((text, warn) in notes(made.made)) Note(if (warn) Glyph.EDIT else Glyph.CHECK, text, warn)
-    if ((made.made.match == Match.CLOSE || made.made.match == Match.TWIN) && made.made.asked.length > 2) QuietButton("Find ${made.made.asked.take(28)} online", Modifier.fillMaxWidth(), Glyph.SAVE) { if (!busy) onFind(made.made.asked) }
+    if ((made.made.match == Match.CLOSE || made.made.match == Match.TWIN) && FontShop.worthAsking(made.made.asked)) QuietButton("Find ${made.made.asked.take(28)} online", Modifier.fillMaxWidth(), Glyph.SAVE) { if (!busy) onFind(made.made.asked) }
     FontRow(families, if (made.made.match == Match.CHOSEN) families.firstOrNull { made.made.font.startsWith(it) } else null, "Best match", { if (!busy) onFont(it) }, onFonts)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         QuietButton("Change again", Modifier.weight(1f)) { if (!busy) onRetype() }

@@ -132,6 +132,9 @@ class FontShop(private val folder: File, private val get: (String) -> ByteArray?
             return listOf(full, short, slug(plain)).filter { it.length > 1 }.distinct()
         }
 
+        /** False for fonts that aren't free, are built in already, or have no proper name. */
+        fun worthAsking(name: String) = Lookalikes.keyOf(name).let { it.length > 2 && it !in PAID && it !in setOf("carlito", "caladea") && !it.startsWith("liberation") }
+
         fun tidyName(name: String) = name.substringAfter('+').take(60)
 
         private fun java.io.InputStream.upTo(most: Int): ByteArray? {
