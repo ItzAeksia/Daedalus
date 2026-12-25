@@ -1,0 +1,2 @@
+Caladea: Copyright (c) 2012 Huerta Tipografia. Licensed under the Apache License, Version 2.0 (see apache-2.0.txt).
+PdfBox-Android: Copyright The Apache Software Foundation and Tom Roush. Licensed under the Apache License, Version 2.0 (see apache-2.0.txt).
