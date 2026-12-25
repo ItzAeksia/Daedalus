@@ -1,7 +1,11 @@
 package io.github.itzaeksia.daedalus.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -35,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -51,26 +57,37 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import io.github.itzaeksia.daedalus.BuildConfig
 import io.github.itzaeksia.daedalus.MainViewModel
 import io.github.itzaeksia.daedalus.data.Settings
+import io.github.itzaeksia.daedalus.pdf.Box as Area
 import io.github.itzaeksia.daedalus.pdf.Finish
 import io.github.itzaeksia.daedalus.theme.LocalShades
+import java.io.File
 import kotlinx.coroutines.delay
 
 @Composable
 fun DaedalusRoot(model: MainViewModel, settings: Settings) {
     val shades = LocalShades.current
     var looking by rememberSaveable { mutableStateOf(false) }
+    var fonts by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf<Int?>(null) }
+    var pageToSave by rememberSaveable { mutableIntStateOf(0) }
+    val context = LocalContext.current
     var leaving by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::open) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { it?.let(model::save) }
+    val savePicture = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { it?.let { to -> model.savePicture(to, pageToSave) } }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let { from -> model.openPhoto(from) } }
+    // The phone's own camera app takes the photo, so Daedalus needs no camera permission.
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken -> if (taken) model.openPhoto(Uri.fromFile(cameraFile(context)), cameraFile(context)) }
     val shown = model.shown
     fun leave() { if (shown?.unsaved == true) leaving = true else model.close() }
 
     Box(Modifier.fillMaxSize().background(shades.bg)) {
         AnimatedContent(
-            targetState = if (looking) "look" else if (shown != null) "pdf" else "home",
+            targetState = if (looking) "look" else if (model.photo != null) "photo" else if (shown != null) "pdf" else "home",
             transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.97f)) togetherWith fadeOut() },
             label = "screen",
         ) { screen ->
@@ -79,20 +96,43 @@ fun DaedalusRoot(model: MainViewModel, settings: Settings) {
                 "pdf" -> if (shown != null) {
                     BackHandler(onBack = ::leave)
                     ViewerScreen(
-                        shown, model.tapped, model.boxed, model.hiding, onBack = ::leave, onTap = model::tap,
-                        onMode = model::hideMode, onBox = { page, box -> model.hide(page, box, Finish.BLEND) }, onUndo = model::undo, onRedo = model::redo,
-                        onSave = { save.launch("${shown.name} edited.pdf") },
+                        shown, model.tool, model.framing,
+                        model.tapped?.let { Marked(it.page, it.place) } ?: model.boxed?.let { Marked(it.page, it.place) } ?: model.rewriting?.let { Marked(it.page, it.place) }
+                            ?: model.placing?.let { Marked(it.page, it.result?.trial?.part ?: Area(it.u, it.v + 0.012, it.u + 0.004, it.v - 0.012)) },
+                        onBack = ::leave, onTap = model::tap, onTool = model::use, onBox = model::box, onUndo = model::undo, onRedo = model::redo, onSave = { saving = it },
                     )
                 }
-                else -> HomeScreen(onOpen = { pick.launch(arrayOf("application/pdf")) }, onLook = { looking = true })
+                "photo" -> model.photo?.let { photo ->
+                    BackHandler(onBack = model::closePhoto)
+                    StraightenScreen(photo, model::closePhoto, model::moveCorner, model::turnPhoto, model::wholePhoto, model::findAgain, model::evenPhoto, model::usePhoto)
+                }
+                else -> HomeScreen(
+                    onOpen = { pick.launch(arrayOf("application/pdf")) }, onPhoto = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onCamera = {
+                        val file = cameraFile(context).apply { parentFile!!.mkdirs(); delete() }
+                        try { camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.files", file)) } catch (e: ActivityNotFoundException) { model.message = "There's no camera app on this phone." }
+                    },
+                    onFonts = { fonts = true }, onLook = { looking = true },
+                )
             }
         }
-        model.tapped?.let { tapped -> EditSheet(tapped, model.preview, shown?.signed == true, model.busy != null, model::tryChange, model::backToTyping, model::keep, model::stopEditing) }
+        model.tapped?.let { tapped -> EditSheet(tapped, model.preview, shown?.signed == true, model.busy != null, model.families, model::tryChange, model::findFont, { fonts = true }, model::backToTyping, model::keep, model::stopEditing) }
         model.boxed?.let { box ->
             box.result?.let { HideSheet(box, it, shown?.signed == true, model.busy != null, { finish -> model.hide(box.page, box.place, finish) }, model::stopHiding, model::keepHidden) }
         }
+        model.rewriting?.let { RewriteSheet(it, model.families, shown?.signed == true, model.busy != null, model::rewrite, model::rewordAgain, model::keepRewritten, { fonts = true }, model::stopRewriting) }
+        model.placing?.let { AddSheet(it, model.families, shown?.signed == true, model.busy != null, model::add, model::retypeAdded, model::keepAdded, { fonts = true }, model::stopAdding) }
         Waiting(model.busy)
-        Notice(model.message) { model.message = null }
+        // The fonts page shows its own messages.
+        if (!fonts) Notice(model.message) { model.message = null }
+    }
+    if (fonts) FontsPage(model) { fonts = false; model.hunted = null; model.message = null }
+    saving?.let { page ->
+        SaveChoice(
+            shown?.pages?.sizes?.size ?: 1, page, onClose = { saving = null },
+            onPdf = { saving = null; save.launch("${shown?.name} edited.pdf") },
+            onPicture = { saving = null; pageToSave = page; savePicture.launch("${shown?.name} edited.jpg") },
+        )
     }
     model.askPassword?.let { wrong -> PasswordDialog(wrong, model::forgetLocked, model::unlock) }
     if (leaving) Ask(
@@ -102,7 +142,7 @@ fun DaedalusRoot(model: MainViewModel, settings: Settings) {
 }
 
 @Composable
-fun HomeScreen(onOpen: () -> Unit, onLook: () -> Unit) {
+fun HomeScreen(onOpen: () -> Unit, onPhoto: () -> Unit, onCamera: () -> Unit, onFonts: () -> Unit, onLook: () -> Unit) {
     val shades = LocalShades.current
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -110,6 +150,7 @@ fun HomeScreen(onOpen: () -> Unit, onLook: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Daedalus", Modifier.weight(1f).padding(start = 6.dp).semantics { heading() }, color = shades.text, style = MaterialTheme.typography.headlineLarge)
+            RoundButton(Glyph.TEXT, "Fonts", onClick = onFonts)
             RoundButton(Glyph.LOOK, "Look", onClick = onLook)
         }
         Column(
@@ -119,7 +160,7 @@ fun HomeScreen(onOpen: () -> Unit, onLook: () -> Unit) {
         ) {
             Labyrinth(listOf(Color.White.copy(alpha = 0.75f), Color.White), Modifier.padding(top = 10.dp).size(132.dp))
             Text("Fix a PDF", color = Color.White, style = MaterialTheme.typography.displaySmall)
-            Text("Change the text, or hide something for good.", color = Color.White, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            Text("Change the words, add your own, or hide something for good.", color = Color.White, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             Row(
                 Modifier.padding(top = 6.dp, bottom = 4.dp).clip(CircleShape).background(Color.White).clickable(onClick = onOpen).padding(horizontal = 26.dp, vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -129,18 +170,44 @@ fun HomeScreen(onOpen: () -> Unit, onLook: () -> Unit) {
             }
         }
         Card {
+            Text("Got it on paper?", color = shades.text, style = MaterialTheme.typography.titleMedium)
+            Text("Photograph a page. Daedalus straightens it, and you can change the words in it.", Modifier.padding(top = 4.dp, bottom = 12.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuietButton("Take a photo", Modifier.weight(1f), Glyph.CAMERA, onClick = onCamera)
+                QuietButton("Pick a photo", Modifier.weight(1f), Glyph.PHOTO, onClick = onPhoto)
+            }
+        }
+        Card {
             Text("Your original is safe", color = shades.text, style = MaterialTheme.typography.titleMedium)
             Text("Daedalus works on a copy, and shows you before and after each change.", Modifier.padding(top = 4.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium)
         }
         Card {
             Text("Test version ${BuildConfig.VERSION_NAME}", color = shades.text, style = MaterialTheme.typography.titleMedium)
             Text(
-                "This one is for trying out text changes and hiding things. Adding new text, moving pages and signing come later.",
+                "This one is for trying out text changes, photos of pages, fonts and hiding things. Moving pages and signing come later.",
                 Modifier.padding(top = 4.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium,
             )
-            Text("Made by ItzAeksia. Free and open source, no ads, and no internet access.", Modifier.padding(top = 8.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium)
+            Text("Made by ItzAeksia. Free and open source, with no ads. It only goes online when you ask it to find a font.", Modifier.padding(top = 8.dp), color = shades.muted, style = MaterialTheme.typography.bodyMedium)
         }
     }
+}
+
+/** Kept in the app's own private space, and deleted as soon as it's been read. */
+private fun cameraFile(context: Context) = File(context.cacheDir, "camera/photo.jpg")
+
+@Composable
+private fun SaveChoice(pages: Int, page: Int, onClose: () -> Unit, onPdf: () -> Unit, onPicture: () -> Unit) {
+    val shades = LocalShades.current
+    AlertDialog(
+        onDismissRequest = onClose, confirmButton = {}, containerColor = shades.surface, titleContentColor = shades.text,
+        title = { Text("Save a copy", style = MaterialTheme.typography.headlineSmall) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                BigButton("As a PDF", Modifier.fillMaxWidth(), onClick = onPdf)
+                QuietButton(if (pages > 1) "Page ${page + 1} as a picture" else "As a picture", Modifier.fillMaxWidth(), Glyph.PHOTO, onClick = onPicture)
+            }
+        },
+    )
 }
 
 /** Only appears if something takes long enough to notice. */

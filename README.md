@@ -1,10 +1,10 @@
 # Daedalus
 
-A PDF editor for Android. Open a PDF, tap some text and change it. No ads, no accounts, no internet access.
+A PDF editor for Android. Open a PDF or a photo of a page, and change the words in it. No ads, no accounts, and it only goes online when you ask it to find a font.
 
 Daedalus is named after the craftsman of Greek myth who built the labyrinth. The icon is delta, the first letter of his name, with a way in to the middle.
 
-> **Test version.** 0.0.3 is for trying out text changes and hiding things on real PDFs. Get the APK from [Releases](https://github.com/ItzAeksia/Daedalus/releases).
+> **Test version.** 0.0.5 is for trying out text changes, photos of pages, fonts and hiding things. Get the APK from [Releases](https://github.com/ItzAeksia/Daedalus/releases).
 
 ## What it does now
 
@@ -14,19 +14,25 @@ Daedalus is named after the craftsman of Greek myth who built the labyrinth. The
 - Tells you which font it used: the PDF's own, a free twin with the same letter widths, or the closest match
 - Amounts in a column stay lined up on the right
 - Underlines follow the text they belong to
+- **Change words in a scan or photo.** Drag a box round them, type what they say and what they should say. The new words are drawn into the picture with the same font, size, tilt, colour and softness
+- **Photograph a page.** Finds the page's corners, flattens it and evens out shadows. Drag the corners if they're off
+- **Add new text** anywhere, with a choice of font, size, colour, bold and italic
+- **Find fonts** on Fontsource, Google Fonts and Font Squirrel, or add your own `.ttf` file
 - **Hide part of a page.** Drag a box over it, and choose Blend in or Black bar
 - Undo and redo
-- **Never touches your original.** You save a copy
+- **Never touches your original.** You save a copy, as a PDF or as a picture
 - Zoom with two fingers
 - 16 themes, 4 fonts and adjustable text size
 
 ## What it can't do yet
 
-- Change words in a scan, because they're part of a picture. You can hide them, though
+- Read a scan by itself. Unless the scan can already be searched, you type what the old words say
+- Match handwriting, or fonts it doesn't have. It picks the nearest and tells you
+- Scan several pages into one PDF, or make a photo searchable
 - Right-to-left text
-- Hide part of a picture stored as JBIG2 or JPEG 2000, or a few other rare kinds. It tells you, and hides nothing
+- Hide or change part of a picture stored as JBIG2 or JPEG 2000, or a few other rare kinds. It tells you, and hides nothing
 - Push text onto the next line. A longer change moves the rest of that line along, and warns you if it runs out of space
-- Pictures, comments, forms, signing, merging and splitting. These are planned
+- Adding pictures, comments, forms, signing, merging and splitting. These are planned
 
 PDFs locked against changes by whoever made them stay locked. Changing a digitally signed PDF breaks its signature, so the app warns you first.
 
@@ -50,9 +56,26 @@ It works on one page at a time, so check for the same words on other pages. It w
 
 It was tried on 18 test scans, with white, cream, grey, grainy and shaded paper.
 
+## How changing words in a picture works
+
+There are no letters in a scan or photo, only dots. So Daedalus:
+
+1. Measures the old ink: its colour, size, tilt and how soft its edges are
+2. Writes the old words in every font it has, and picks the one that lands closest
+3. Takes the old words out, the same way as Hide
+4. Draws the new words into the picture to match
+
+If you can't tell it what the old words say, it can still do it, but you'll need to pick the font yourself.
+
+In made-up test pages printed in a font Daedalus has, it picked the right font family 35 times out of 35, including on blurry, tilted, badly lit photos. Twice it got the bold wrong. For fonts it doesn't have, the result is close but you can tell. Getting the right font fixes that.
+
 ## Privacy
 
-Daedalus has no permission to use the internet. It keeps a working copy of the open PDF in its own private storage, and deletes it when you close the file. If the app is closed suddenly, the copy is deleted next time you open it.
+Daedalus uses the internet for one thing: finding a font, when you ask it to. It sends the font's name to Fontsource, Google Fonts' files on GitHub or Font Squirrel, and nothing else. Your PDFs and photos never leave your phone.
+
+Photos are taken with your phone's own camera app, so Daedalus has no camera permission.
+
+It keeps a working copy of the open PDF in its own private storage, and deletes it when you close the file. If the app is closed suddenly, the copy is deleted next time you open it.
 
 ## Building it
 
@@ -68,6 +91,7 @@ The build on GitHub only runs when it's started by hand.
 ## Thanks to
 
 - [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android), which opens and saves the files
+- Fontsource, Google Fonts and Font Squirrel, for sharing free fonts
 - Liberation, Carlito and Caladea, the free twins of Arial, Times New Roman, Courier New, Calibri and Cambria
 - Literata, Atkinson Hyperlegible, JetBrains Mono and Bricolage Grotesque
 

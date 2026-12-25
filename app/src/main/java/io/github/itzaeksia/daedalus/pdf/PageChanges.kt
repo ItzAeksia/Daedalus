@@ -49,7 +49,7 @@ class PageChanges(private val document: PDDocument, private val text: PageText) 
         Own(holder, resources)
     }
 
-    /** [over] is drawn on top of everything else on the page. */
+    /** [over] is drawn on top of everything else on the page, in the page's own plain units. */
     fun save(over: String = "") {
         // Copying a block changes the one it sits in, so sort out the copies before writing anything.
         text.pieces.filter { it.swaps.isNotEmpty() }.forEach(::own)
@@ -80,7 +80,10 @@ class PageChanges(private val document: PDDocument, private val text: PageText) 
     }
 
 
-    /** Some pages forget to close what they opened, so close it for them before drawing on top. */
+    /**
+     * Some pages forget to close what they opened, so close it for them before drawing on top. This also puts back the page's
+     * own size and position, which some apps change for everything they draw.
+     */
     private fun wrap(piece: Piece, data: ByteArray, over: String): ByteArray {
         var depth = 0
         var least = 0

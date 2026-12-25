@@ -27,3 +27,8 @@ fun keepPicture(name: String, picture: Bitmap) {
 }
 
 fun keepScreen(name: String) = instrumentation.uiAutomation.takeScreenshot()?.let { keepPicture(name, it) }
+
+fun keepWords(name: String, words: String) {
+    val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+    File(folder, "$name.txt").writeText(words)
+}

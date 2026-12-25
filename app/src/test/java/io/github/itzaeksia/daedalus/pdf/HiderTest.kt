@@ -173,4 +173,13 @@ class HiderTest {
             assertTrue(a.contentEquals(b))
         }
     }
+
+    @Test
+    fun `a black bar lands on the words even when the page is drawn at another scale`() {
+        val area = PdfFile.open(sample("invoice"), testFonts).use { pdf -> pdf.text(0).runs.first { "1,714.35" in it.text }.box }
+        val (_, file) = hide("invoice", area, Finish.BAR)
+        PdfFile.open(file, testFonts).use { pdf ->
+            assertTrue(pdf.text(0).drawings.any { d -> d.filled && d.shapes.any { abs(it.box.left - area.left) < 0.1 && abs(it.box.top - area.top) < 0.1 && abs(it.box.right - area.right) < 0.1 } })
+        }
+    }
 }

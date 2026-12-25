@@ -21,7 +21,7 @@ import kotlin.math.roundToInt
 class Placed(val picture: Picture, val original: COSStream)
 
 /** Removes part of a picture from the picture itself, and fills it with the paper around it. */
-class PictureMender(private val document: PDDocument) {
+class PictureMender(private val document: PDDocument, private val penman: Penman? = null) {
     /** False once any picture had no clear paper colour near the box, so it may show. */
     var clean = true
         private set
@@ -40,6 +40,8 @@ class PictureMender(private val document: PDDocument) {
             val tile = tile(p.original)
             if (tile == null) few += p else open[p] = tile
         }
+        // Layered scans keep the writing in a black and white picture on top, so look for the old words there first.
+        for (p in few) made[p.picture] = finish(p, area) { copy -> mendFew(p, copy, area) }
         while (open.isNotEmpty()) {
             val (first, tile) = open.entries.first()
             val hole = Hole(first.picture.matrix, area, tile.wide, tile.tall)
@@ -53,17 +55,18 @@ class PictureMender(private val document: PDDocument) {
                 place(first, tile, p, t)?.let { group += Laid(p, t, it.x, it.y, onlyLook = true) }
             }
             group.forEach { open.remove(it.placed) }
-            val window = Window(hole, group)
+            val window = Window(hole, group, penman != null)
             if (window.wide == 0) continue
             val channels = tile.sizes.map { (across, down) -> Channel(across, down, window.wide / across, window.tall / down) }
             for (g in group) g.tile.load(channels, window, g.x, g.y)
+            val before = if (penman == null) emptyList() else channels.map(Channel::copy)
             if (!Mender.mend(channels, window.wide, window.tall, window.inside, window.outside).clean) clean = false
+            penman?.write(before, channels, window.wide, window.tall, window.inside, window.outside)?.forEachIndexed { i, on -> if (on) window.changed[i] = true }
             for (g in group) if (!g.onlyLook) {
-                g.tile.store(channels, window, hole, g.x, g.y)
+                g.tile.store(channels, window, g.x, g.y)
                 made[g.placed.picture] = finish(g.placed, area) { copy -> g.tile.save(copy) }
             }
         }
-        for (p in few) made[p.picture] = finish(p, area) { copy -> mendFew(p, copy, area) }
         return made
     }
 
@@ -95,10 +98,8 @@ class PictureMender(private val document: PDDocument) {
         save(copy)
         // A picture can have a second one that says where it's see-through. Scans often keep the writing's shape in there.
         for (name in listOf("SMask", "Mask")) p.original.stream(name)?.let { mask ->
-            val before = commonest
-            val done = mend(listOf(Placed(Picture(p.picture.piece, p.picture.instruction, null, p.picture.matrix, null), mask)), emptyList(), area)
+            val done = PictureMender(document).mend(listOf(Placed(Picture(p.picture.piece, p.picture.instruction, null, p.picture.matrix, null), mask)), emptyList(), area)
             done.values.firstOrNull()?.let { copy.setItem(COSName.getPDFName(name), it) }
-            commonest = before
         }
         return copy
     }
@@ -128,16 +129,19 @@ class PictureMender(private val document: PDDocument) {
     }
 
     /** The hole and enough paper around it to match, in steps of 16 dots. */
-    private class Window(hole: Hole, group: List<Laid>) {
+    private class Window(hole: Hole, group: List<Laid>, writing: Boolean) {
         val left: Int
         val top: Int
         val wide: Int
         val tall: Int
         val inside: BooleanArray
         val outside: BooleanArray
+        /** What needs writing back: the hole, and any new ink. */
+        val changed: BooleanArray
 
         init {
-            val room = hole.room()
+            // New words can be longer than the old ones, so look further along the line.
+            val room = if (writing) maxOf(hole.room(), minOf(hole.right - hole.left, 900), 200) else hole.room()
             val l = maxOf(hole.left - room, group.minOf { it.x })
             val t = maxOf(hole.top - room, group.minOf { it.y })
             val r = minOf(hole.right + room, group.maxOf { it.x + it.tile.wide })
@@ -151,13 +155,14 @@ class PictureMender(private val document: PDDocument) {
             for (g in group) for (y in maxOf(top, g.y) until minOf(top + tall, g.y + g.tile.tall))
                 for (x in maxOf(left, g.x) until minOf(left + wide, g.x + g.tile.wide)) outside[(y - top) * wide + x - left] = false
             inside = BooleanArray(wide * tall) { !outside[it] && hole.has(left + it % wide, top + it / wide) }
+            changed = inside.copyOf()
         }
     }
 
     /** One stored picture, opened so its dots can be changed. */
     private abstract class Tile(val wide: Int, val tall: Int, val kind: String, val sizes: List<Pair<Int, Int>>) {
         abstract fun load(channels: List<Channel>, window: Window, x: Int, y: Int)
-        abstract fun store(channels: List<Channel>, window: Window, hole: Hole, x: Int, y: Int)
+        abstract fun store(channels: List<Channel>, window: Window, x: Int, y: Int)
         abstract fun save(copy: COSStream)
     }
 
@@ -185,12 +190,14 @@ class PictureMender(private val document: PDDocument) {
             }
         }
 
-        override fun store(channels: List<Channel>, window: Window, hole: Hole, x: Int, y: Int) {
+        override fun store(channels: List<Channel>, window: Window, x: Int, y: Int) {
             val square = FloatArray(64)
             squares(channels, window, x, y) { part, c, column, row, x0, y0 ->
                 val w = 8 * part.across
                 val h = 8 * part.down
-                if ((0 until h).any { v -> (0 until w).any { u -> hole.has(x + column * w + u, y + row * h + v) } }) {
+                val l = x + column * w - window.left
+                val t = y + row * h - window.top
+                if ((maxOf(0, t) until minOf(window.tall, t + h)).any { v -> (maxOf(0, l) until minOf(window.wide, l + w)).any { u -> window.changed[v * window.wide + u] } }) {
                     jpeg.read(part, column, row, square)
                     for (v in 0..7) for (u in 0..7) {
                         val cx = column * 8 + u - x0
@@ -221,8 +228,8 @@ class PictureMender(private val document: PDDocument) {
         override fun load(channels: List<Channel>, window: Window, x: Int, y: Int) =
             dots(window, x, y) { px, py, at -> for (n in 0 until parts) channels[n].dots[at] = (data[(py * wide + px) * parts + n].toInt() and 0xff).toFloat() }
 
-        override fun store(channels: List<Channel>, window: Window, hole: Hole, x: Int, y: Int) = dots(window, x, y) { px, py, at ->
-            if (window.inside[at]) for (n in 0 until parts) data[(py * wide + px) * parts + n] = (channels[n].dots[at] + 0.5f).toInt().coerceIn(0, 255).toByte()
+        override fun store(channels: List<Channel>, window: Window, x: Int, y: Int) = dots(window, x, y) { px, py, at ->
+            if (window.changed[at]) for (n in 0 until parts) data[(py * wide + px) * parts + n] = (channels[n].dots[at] + 0.5f).toInt().coerceIn(0, 255).toByte()
         }
 
         override fun save(copy: COSStream) = pack(copy, data, wide, tall, parts, 8)
@@ -290,9 +297,10 @@ class PictureMender(private val document: PDDocument) {
         }
         val window = Window(hole, listOf(Laid(p, object : Tile(d.wide, d.tall, "", emptyList()) {
             override fun load(channels: List<Channel>, window: Window, x: Int, y: Int) = Unit
-            override fun store(channels: List<Channel>, window: Window, hole: Hole, x: Int, y: Int) = Unit
+            override fun store(channels: List<Channel>, window: Window, x: Int, y: Int) = Unit
             override fun save(copy: COSStream) = Unit
-        }, 0, 0)))
+        }, 0, 0)), penman != null)
+        val was = if (penman == null) LongArray(0) else LongArray(window.wide * window.tall) { if (window.outside[it]) 0 else get(window.left + it % window.wide, window.top + it / window.wide) }
         val kind = "${colourName(p.original.at("ColorSpace"))} ${d.bits} ${d.parts}"
         val counts = HashMap<Long, Int>()
         val spots = window.inside.indices.filter { !window.inside[it] && !window.outside[it] }
@@ -329,7 +337,26 @@ class PictureMender(private val document: PDDocument) {
                 }
             }
         }
+        if (penman != null) writeFew(p, d, window, was, ::get, ::set)
         pack(copy, d.data, d.wide, d.tall, d.parts, d.bits)
+    }
+
+    /** Only a few colours to write with, so each dot is either ink or paper. */
+    private fun writeFew(p: Placed, d: Details, window: Window, was: LongArray, get: (Int, Int) -> Long, set: (Int, Int, Long) -> Unit) {
+        val colours = looks(p.original, d) ?: return
+        fun channels(of: (Int) -> Long) = List(colours.first().size) { n -> Channel(1, 1, window.wide, window.tall).also { c -> for (i in c.dots.indices) if (!window.outside[i]) c.dots[i] = colours[of(i).toInt()][n] } }
+        fun now(i: Int) = get(window.left + i % window.wide, window.top + i / window.wide)
+        val before = channels { was[it] }
+        val after = channels(::now)
+        val paper = after.map(Channel::copy)
+        val touched = penman!!.write(before, after, window.wide, window.tall, window.inside, window.outside) ?: return
+        for (i in touched.indices) if (touched[i]) {
+            // Nearer the ink than the paper: use whichever colour on the list is closest to it.
+            val moved = after.indices.sumOf { abs(after[it].dots[i] - paper[it].dots[i]).toDouble() }
+            if (moved < 20) continue
+            val best = colours.indices.minBy { k -> after.indices.sumOf { n -> (colours[k][n] - after[n].dots[i]).toDouble().let { v -> v * v } } }
+            set(window.left + i % window.wide, window.top + i / window.wide, best.toLong())
+        }
     }
 
     /** Speckles only make sense from a little further back, so average each dot with its neighbours outside the hole. */

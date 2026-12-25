@@ -33,8 +33,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.github.itzaeksia.daedalus.Preview
 import io.github.itzaeksia.daedalus.Tapped
+import io.github.itzaeksia.daedalus.Tried
 import io.github.itzaeksia.daedalus.pdf.Change
 import io.github.itzaeksia.daedalus.pdf.Match
 import io.github.itzaeksia.daedalus.theme.LocalShades
@@ -42,25 +42,25 @@ import io.github.itzaeksia.daedalus.theme.LocalShades
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditSheet(
-    tapped: Tapped, preview: Preview?, signed: Boolean, busy: Boolean,
-    onTry: (String) -> Unit, onRetype: () -> Unit, onKeep: () -> Unit, onClose: () -> Unit,
+    tapped: Tapped, preview: Tried<Change>?, signed: Boolean, busy: Boolean,
+    families: List<String>, onTry: (String, String?) -> Unit, onFind: (String, String) -> Unit, onFonts: () -> Unit, onRetype: () -> Unit, onKeep: () -> Unit, onClose: () -> Unit,
 ) {
     val shades = LocalShades.current
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = shades.surface) {
-        EditSteps(tapped, preview, signed, busy, onTry, onRetype, onKeep)
+        EditSteps(tapped, preview, signed, busy, families, onTry, onFind, onFonts, onRetype, onKeep)
     }
 }
 
 @Composable
-fun EditSteps(tapped: Tapped, preview: Preview?, signed: Boolean, busy: Boolean, onTry: (String) -> Unit, onRetype: () -> Unit, onKeep: () -> Unit) {
+fun EditSteps(tapped: Tapped, preview: Tried<Change>?, signed: Boolean, busy: Boolean, families: List<String>, onTry: (String, String?) -> Unit, onFind: (String, String) -> Unit, onFonts: () -> Unit, onRetype: () -> Unit, onKeep: () -> Unit) {
     var typed by remember(tapped) { mutableStateOf(tapped.text) }
-    AnimatedContent(preview, label = "edit step") { made ->
+    AnimatedContent(preview, contentKey = { it != null }, label = "edit step") { made ->
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp).imePadding(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (made == null) Typing(typed, { typed = it }, typed != tapped.text && !busy, signed) { onTry(typed) }
-            else Compare(made, busy, onRetype, onKeep)
+            if (made == null) Typing(typed, { typed = it }, typed != tapped.text && !busy, signed) { onTry(typed, null) }
+            else Compare(made, busy, families, { onTry(typed, it) }, { onFind(it, typed) }, onFonts, onRetype, onKeep)
         }
     }
 }
@@ -76,12 +76,14 @@ private fun Typing(typed: String, onType: (String) -> Unit, ready: Boolean, sign
 }
 
 @Composable
-private fun Compare(made: Preview, busy: Boolean, onRetype: () -> Unit, onKeep: () -> Unit) {
+private fun Compare(made: Tried<Change>, busy: Boolean, families: List<String>, onFont: (String?) -> Unit, onFind: (String) -> Unit, onFonts: () -> Unit, onRetype: () -> Unit, onKeep: () -> Unit) {
     val shades = LocalShades.current
     Text("Before and after", Modifier.semantics { heading() }, color = shades.text, style = MaterialTheme.typography.headlineSmall)
     Snippet("Before", made.before)
     Snippet("After", made.after)
-    for ((text, warn) in notes(made.change)) Note(if (warn) Glyph.EDIT else Glyph.CHECK, text, warn)
+    for ((text, warn) in notes(made.made)) Note(if (warn) Glyph.EDIT else Glyph.CHECK, text, warn)
+    if ((made.made.match == Match.CLOSE || made.made.match == Match.TWIN) && made.made.asked.length > 2) QuietButton("Find ${made.made.asked.take(28)} online", Modifier.fillMaxWidth(), Glyph.SAVE) { if (!busy) onFind(made.made.asked) }
+    FontRow(families, if (made.made.match == Match.CHOSEN) families.firstOrNull { made.made.font.startsWith(it) } else null, "Best match", { if (!busy) onFont(it) }, onFonts)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         QuietButton("Change again", Modifier.weight(1f)) { if (!busy) onRetype() }
         BigButton("Keep it", Modifier.weight(1f)) { if (!busy) onKeep() }
@@ -105,6 +107,8 @@ fun notes(change: Change): List<Pair<String, Boolean>> = buildList {
     val lacking = "This PDF's font doesn't include ${change.missing.codePoints().toArray().joinToString(", ") { String(Character.toChars(it)) }}"
     when (change.match) {
         Match.EXACT -> add("Uses the PDF's own font" to false)
+        Match.SAME -> add("Uses ${change.font}, from your fonts" to false)
+        Match.CHOSEN -> add("Uses ${change.font}, the font you chose" to false)
         Match.TWIN -> add("$lacking, so this uses ${change.font}, a free font with the same letter widths" to false)
         Match.CLOSE -> add("$lacking, so this uses ${change.font}, the closest font Daedalus has. It may look a little different" to true)
     }

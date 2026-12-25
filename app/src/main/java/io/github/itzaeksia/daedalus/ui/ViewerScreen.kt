@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -65,43 +66,53 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.github.itzaeksia.daedalus.Boxed
 import io.github.itzaeksia.daedalus.Pages
 import io.github.itzaeksia.daedalus.Shown
-import io.github.itzaeksia.daedalus.Tapped
+import io.github.itzaeksia.daedalus.Tool
 import io.github.itzaeksia.daedalus.pdf.Box as Area
 import io.github.itzaeksia.daedalus.theme.LocalShades
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
-import kotlin.math.roundToInt
+
+/** The part of a page being worked on. */
+class Marked(val page: Int, val place: Area)
 
 @Composable
 fun ViewerScreen(
-    shown: Shown, tapped: Tapped?, boxed: Boxed?, hiding: Boolean, onBack: () -> Unit, onTap: (Int, Float, Float) -> Unit,
-    onMode: (Boolean) -> Unit, onBox: (Int, Area) -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, onSave: () -> Unit,
+    shown: Shown, tool: Tool, framing: Boolean, marked: Marked?, onBack: () -> Unit, onTap: (Int, Float, Float) -> Unit,
+    onTool: (Tool) -> Unit, onBox: (Int, Area) -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, onSave: (Int) -> Unit,
 ) {
     val shades = LocalShades.current
+    val boxing = tool == Tool.HIDE || framing
+    var here by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         TopBar(shown.name, onBack) {
             StepButton(Glyph.UNDO, "Undo", shown.canUndo, onUndo)
             StepButton(Glyph.REDO, "Redo", shown.canRedo, onRedo)
-            StepButton(Glyph.SAVE, "Save a copy", shown.unsaved, onSave)
+            StepButton(Glyph.SAVE, "Save a copy", true) { onSave(here) }
         }
-        PageList(shown.pages, tapped, boxed, hiding, Modifier.weight(1f).fillMaxWidth(), onTap, onBox)
+        PageList(shown.pages, marked, boxing, Modifier.weight(1f).fillMaxWidth(), onTap, onBox) { here = it }
     }
-    if (tapped == null && boxed == null) Column(
+    if (marked == null) Column(
         Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 16.dp), Arrangement.spacedBy(10.dp, Alignment.Bottom), Alignment.CenterHorizontally,
     ) {
-        if (hiding || !shown.canUndo && !shown.canRedo) Text(
-            if (hiding) "Drag a box over what you want to hide" else "Tap any text to change it",
+        if (tool != Tool.EDIT || framing || !shown.canUndo && !shown.canRedo) Text(
+            when {
+                tool == Tool.HIDE -> "Drag a box over what you want to hide"
+                tool == Tool.ADD -> "Tap where you want the text to start"
+                framing -> "Drag a box closely round the words to change"
+                else -> "Tap any text to change it"
+            },
             Modifier.clip(CircleShape).background(shades.raised).padding(horizontal = 18.dp, vertical = 9.dp),
             color = shades.text, style = MaterialTheme.typography.bodyMedium,
         )
         Row(Modifier.clip(CircleShape).background(shades.raised).border(1.dp, shades.line, CircleShape).padding(5.dp).selectableGroup()) {
-            ModePill(Glyph.EDIT, "Edit text", !hiding) { onMode(false) }
-            ModePill(Glyph.HIDE, "Hide", hiding) { onMode(true) }
+            ModePill(Glyph.EDIT, "Edit text", tool == Tool.EDIT) { onTool(Tool.EDIT) }
+            ModePill(Glyph.TEXT, "Add text", tool == Tool.ADD) { onTool(Tool.ADD) }
+            ModePill(Glyph.HIDE, "Hide", tool == Tool.HIDE) { onTool(Tool.HIDE) }
         }
     }
 }
@@ -112,8 +123,8 @@ private fun ModePill(glyph: Glyph, name: String, on: Boolean, onClick: () -> Uni
     val back by animateColorAsState(if (on) shades.main else shades.main.copy(alpha = 0f), label = "mode")
     val front = if (on) shades.onAccent else shades.text
     Row(
-        Modifier.heightIn(min = 48.dp).clip(CircleShape).background(back).selectable(on, role = Role.Tab, onClick = onClick).padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        Modifier.heightIn(min = 48.dp).clip(CircleShape).background(back).selectable(on, role = Role.Tab, onClick = onClick).padding(horizontal = 13.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         GlyphIcon(glyph, front, size = 20.dp)
         Text(name, color = front, style = MaterialTheme.typography.labelLarge)
@@ -128,7 +139,7 @@ private fun StepButton(glyph: Glyph, says: String, on: Boolean, onClick: () -> U
 /** Every page in one long scroll. Two fingers zoom. */
 @Composable
 private fun PageList(
-    pages: Pages, tapped: Tapped?, boxed: Boxed?, hiding: Boolean, modifier: Modifier, onTap: (Int, Float, Float) -> Unit, onBox: (Int, Area) -> Unit,
+    pages: Pages, marked: Marked?, hiding: Boolean, modifier: Modifier, onTap: (Int, Float, Float) -> Unit, onBox: (Int, Area) -> Unit, onHere: (Int) -> Unit,
 ) {
     val shades = LocalShades.current
     val density = LocalDensity.current
@@ -171,11 +182,13 @@ private fun PageList(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(pages.sizes.size) { index ->
-                    OnePage(pages, index, (wide * sharp).roundToInt(), tapped?.takeIf { it.page == index }?.place ?: boxed?.takeIf { it.page == index }?.place, hiding, onTap, onBox)
+                    OnePage(pages, index, (wide * sharp).roundToInt(), marked?.takeIf { it.page == index }?.place, hiding, onTap, onBox)
                 }
             }
         }
-        val here by remember { derivedStateOf { list.firstVisibleItemIndex + 1 } }
+        // The page taking up most of the screen, not one that's nearly scrolled away.
+        val here by remember { derivedStateOf { val v = list.layoutInfo; (v.visibleItemsInfo.maxByOrNull { minOf(it.offset + it.size, v.viewportEndOffset) - maxOf(it.offset, v.viewportStartOffset) }?.index ?: 0) + 1 } }
+        LaunchedEffect(here) { onHere(here - 1) }
         if (pages.sizes.size > 1) Text(
             "$here of ${pages.sizes.size}",
             Modifier.align(Alignment.TopEnd).padding(14.dp).clip(CircleShape).background(shades.raised.copy(alpha = 0.92f)).padding(horizontal = 13.dp, vertical = 6.dp),
@@ -207,7 +220,14 @@ private fun OnePage(pages: Pages, index: Int, width: Int, marked: Area?, hiding:
                 awaitEachGesture {
                     // The box starts where the finger landed, not where it was first seen to move.
                     val from = awaitFirstDown().position
-                    val moving = awaitTouchSlopOrCancellation(currentEvent.changes.first().id) { change, _ -> change.consume() } ?: return@awaitEachGesture
+                    val first = currentEvent.changes.first().id
+                    val moving = awaitTouchSlopOrCancellation(first) { change, _ -> change.consume() }
+                    if (moving == null) {
+                        // Lifted without moving: that's a tap, unless a second finger came down to zoom.
+                        val lifted = currentEvent.changes.size == 1 && currentEvent.changes.none { it.pressed || it.isConsumed }
+                        if (lifted) tap(index, from.x / this@pointerInput.size.width, from.y / this@pointerInput.size.height)
+                        return@awaitEachGesture
+                    }
                     var to = moving.position
                     drawn = area(from, to)
                     val finished = drag(moving.id) { change ->

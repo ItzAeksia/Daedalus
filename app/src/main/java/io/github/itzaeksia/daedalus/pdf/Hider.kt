@@ -28,10 +28,18 @@ class Hidden(
 )
 
 /** Hides part of a page by removing what's there, instead of laying something on top of it. */
-class Hider(private val document: PDDocument, private val text: PageText) {
+class Hider(private val document: PDDocument, private val text: PageText, private val lookalikes: Lookalikes) {
     private val changes = PageChanges(document, text)
 
-    fun hide(area: Box, finish: Finish): Hidden {
+    /** Takes the words in [area] out of a scan or picture and writes [new] in their place. [old] is what they said, if it's known. */
+    fun rewrite(area: Box, old: String?, new: String, look: Look): Written {
+        if (text.letters.any { !it.state.hidden && it.text.isNotBlank() && covered(it.ink, area) }) throw CannotEdit("Those words aren't part of a picture. Tap them instead and you can change them directly.")
+        val penman = Penman(lookalikes, old, new, look)
+        hide(area, Finish.BLEND, penman)
+        return penman.written ?: throw CannotEdit("No printed words were found in that box. Try drawing it closely around them.")
+    }
+
+    fun hide(area: Box, finish: Finish, penman: Penman? = null): Hidden {
         val gone = text.letters.filter { covered(it.ink, area) }.toSet()
         if (text.letters.any { !it.font.readable && it.piece to it.instruction in gone.map { g -> g.piece to g.instruction }.toSet() } ||
             text.letters.any { !it.font.readable && it.ink.bottom < area.top && it.ink.top > area.bottom }
@@ -41,7 +49,7 @@ class Hider(private val document: PDDocument, private val text: PageText) {
         gone.forEach { touched += it.piece to it.instruction }
         changes.erase(gone)
 
-        val mender = PictureMender(document)
+        val mender = PictureMender(document, penman)
         var pictures = 0
         val under = ArrayList<Placed>()
         for (picture in text.pictures) {
@@ -86,11 +94,9 @@ class Hider(private val document: PDDocument, private val text: PageText) {
         for (key in listOf("Thumb", "PieceInfo")) text.page.cosObject.removeItem(COSName.getPDFName(key))
 
         val bar = if (finish == Finish.BLEND) "" else {
-            if (text.ending.flat) throw CannotEdit("This page is damaged, so a black bar can't be drawn on it.")
-            val m = text.ending.back()
-            "q ${listOf(m.a, m.b, m.c, m.d, m.e, m.f).joinToString(" ") { exact(it) }} cm 0 g ${tidy(area.left)} ${tidy(area.bottom)} ${tidy(area.width)} ${tidy(area.height)} re f Q\n"
+            "q 0 g ${tidy(area.left)} ${tidy(area.bottom)} ${tidy(area.width)} ${tidy(area.height)} re f Q\n"
         }
-        changes.save(bar)
+        changes.save(bar + searchable(gone, penman))
 
         val words = text.lines.mapNotNull { line -> line.marks.filter { it.letter in gone }.joinToString("") { it.char.toString() }.trim().ifEmpty { null } }.distinct().joinToString(" ")
         return Hidden(words, pictures, !mender.clean, leftover, named(words), finish)
@@ -98,8 +104,19 @@ class Hider(private val document: PDDocument, private val text: PageText) {
 
     private fun original(picture: Picture) = picture.name?.let { picture.piece.resources.dict("XObject")?.stream(it) }
 
-    /** Small, simple numbers, with enough places for a page that draws itself at a tiny scale. */
-    private fun exact(n: Double) = java.math.BigDecimal(n).setScale(8, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+    /** If the old words could be searched for, the new ones can too: unseen text in the same place. */
+    private fun searchable(gone: Set<Letter>, penman: Penman?): String {
+        val made = penman?.written ?: return ""
+        if (gone.none { it.text.isNotBlank() }) return ""
+        val pick = lookalikes.choose(made.family, made.bold, made.slanted)
+        val rows = gone.filter { it.text.isNotBlank() }.groupBy { (it.height / 3).toInt() }.values.sortedByDescending { it.first().height }
+        return penman.new.split('\n').filter { it.isNotBlank() }.withIndex().joinToString("") { (n, line) ->
+            val row = rows.getOrNull(n) ?: rows.last()
+            val first = row.minBy { it.start }
+            val down = if (n < rows.size) 0.0 else first.size * 1.2 * (n - rows.size + 1)
+            TextAdder.letters(document, text, changes, pick, line.trim(), first.size, first.x + first.dirY * down, first.y - first.dirX * down, first.dirX, first.dirY, null)
+        }
+    }
 
     private fun seen(box: Box, visible: Box?) = (if (visible == null) box else box.meet(visible)).takeIf { it.width > 0 && it.height > 0 }
 

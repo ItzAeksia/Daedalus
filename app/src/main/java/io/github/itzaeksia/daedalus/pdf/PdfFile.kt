@@ -26,8 +26,11 @@ class PdfFile private constructor(private val document: PDDocument, private val 
 
     fun text(page: Int) = PageText(document.getPage(page))
 
-    fun editor(text: PageText): TextEditor { checkAllowed(); return TextEditor(document, text, lookalikes) }
-    fun hider(text: PageText): Hider { checkAllowed(); return Hider(document, text) }
+    /** [family] swaps the font of whatever is changed for one chosen by name. */
+    fun editor(text: PageText, family: String? = null): TextEditor { checkAllowed(); return TextEditor(document, text, lookalikes, family) }
+    fun hider(text: PageText): Hider { checkAllowed(); return Hider(document, text, lookalikes) }
+
+    fun adder(text: PageText): TextAdder { checkAllowed(); return TextAdder(document, text, lookalikes) }
 
     private fun checkAllowed() { if (!changesAllowed) throw CannotEdit(LOCKED) }
 

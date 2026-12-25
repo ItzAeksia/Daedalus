@@ -9,6 +9,7 @@ import kotlin.math.sqrt
 /** One colour channel of part of a picture. A channel can be stored smaller than the rest, by [across] and [down]. */
 class Channel(val across: Int, val down: Int, val wide: Int, val tall: Int) {
     val dots = FloatArray(wide * tall)
+    fun copy() = Channel(across, down, wide, tall).also { dots.copyInto(it.dots) }
 }
 
 /** Whether there was enough bare paper around to match well. */

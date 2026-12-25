@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.itzaeksia.daedalus.data.Settings
 import io.github.itzaeksia.daedalus.pdf.Finish
+import io.github.itzaeksia.daedalus.pdf.FontShop
 import io.github.itzaeksia.daedalus.pdf.PdfFile
 import io.github.itzaeksia.daedalus.pdf.Sheet
 import io.github.itzaeksia.daedalus.theme.Palette
@@ -127,8 +128,9 @@ class AppTest {
         val scan = sample("scan")
         open(scan)
         tap(scan, "Travel")
-        wait { model.message != null }
-        assertTrue(model.message!!, "scan" in model.message!!)
+        // The words behind the scan say what was tapped, so there's no need to type it.
+        assertEquals("Travel", model.rewriting?.old)
+        compose.onNodeWithText("Change words in the picture").assertIsDisplayed()
         picture("7-scan")
     }
 
@@ -149,13 +151,13 @@ class AppTest {
         // The box has to match the finger, or the edge someone aimed at is missed.
         model.boxed!!.place.let { assertTrue("${it.left} ${it.top} ${it.right} ${it.bottom}", abs(it.left - 0.09) < 0.01 && abs(it.top - 0.098) < 0.01 && abs(it.right - 0.6) < 0.01 && abs(it.bottom - 0.165) < 0.01) }
         assertTrue(model.message.orEmpty(), model.boxed?.result != null)
-        assertTrue(model.boxed!!.result!!.hidden.words.isNotEmpty())
+        assertTrue(model.boxed!!.result!!.made.words.isNotEmpty())
         picture("12-hide-blend")
         compose.onNodeWithText("Black bar").performClick()
-        wait { model.busy == null && model.boxed?.result?.hidden?.finish == Finish.BAR }
+        wait { model.busy == null && model.boxed?.result?.made?.finish == Finish.BAR }
         picture("13-hide-bar")
         compose.onNodeWithText("Blend in").performClick()
-        wait { model.busy == null && model.boxed?.result?.hidden?.finish == Finish.BLEND }
+        wait { model.busy == null && model.boxed?.result?.made?.finish == Finish.BLEND }
         compose.onNodeWithText("Keep it").performScrollTo().performClick()
         wait { model.busy == null && model.shown?.canUndo == true }
         assertNull(model.boxed)
@@ -165,6 +167,107 @@ class AppTest {
         compose.onNodeWithContentDescription("Undo").performClick()
         wait { model.busy == null && model.shown?.canRedo == true }
         wait { inkOnScreen(0.10, 0.11, 0.58, 0.155) > 50 }
+    }
+
+    @Test
+    fun changeWordsInAPhoto() {
+        open(sample("photo-of-letter"))
+        // Nothing but a picture on the page, so boxing words is ready straight away.
+        assertTrue(model.framing)
+        compose.onNodeWithText("Drag a box closely round the words to change").assertIsDisplayed()
+        picture("15-photo-words")
+        drag(0.1726, 0.0775, 0.2839, 0.0958)
+        assertTrue(model.message.orEmpty(), model.rewriting != null)
+        compose.onNodeWithText("What it says now").performTextInput("Holloway,")
+        compose.onNodeWithText("What it should say").performTextReplacement("Fitzgerald,")
+        picture("16-photo-typing")
+        compose.onNodeWithText("See the change").performClick()
+        wait { model.busy == null && (model.rewriting?.result != null || model.message != null) }
+        assertNull(model.message)
+        assertEquals("Liberation Sans", model.rewriting!!.result!!.made.label)
+        picture("17-photo-compare")
+        compose.onNodeWithText("Caladea").performScrollTo().performClick()
+        wait { model.busy == null && model.rewriting?.result?.made?.family == "Caladea" }
+        compose.onNodeWithText("Best match").performScrollTo().performClick()
+        wait { model.busy == null && model.rewriting?.result?.made?.family == "Liberation Sans" }
+        compose.onNodeWithText("Keep it").performScrollTo().performClick()
+        wait { model.busy == null && model.shown?.canUndo == true }
+        picture("18-photo-kept")
+
+        val saved = File(phone.cacheDir, "saved.jpg")
+        compose.runOnUiThread { model.savePicture(Uri.fromFile(saved), 0) }
+        wait { model.message != null }
+        assertEquals("Saved as a picture. Your original is unchanged.", model.message)
+        assertEquals(2480, android.graphics.BitmapFactory.decodeFile(saved.path).width)
+    }
+
+    @Test
+    fun straightenAPhoto() {
+        val file = File(phone.cacheDir, "table.jpg")
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context.assets.open("page-on-table.jpg").use { from -> file.outputStream().use(from::copyTo) }
+        // Handed over the way the camera app does it.
+        val shared = File(phone.cacheDir, "camera/photo.jpg").apply { parentFile!!.mkdirs() }
+        file.copyTo(shared, overwrite = true)
+        val address = androidx.core.content.FileProvider.getUriForFile(phone, "${phone.packageName}.files", shared)
+        compose.runOnUiThread { model.open(address) }
+        wait { model.busy == null && model.photo != null }
+        assertTrue("the page should be found", model.photo!!.found != null)
+        picture("19-straighten")
+        val before = model.photo!!.corners.spots[0]
+        compose.onNodeWithContentDescription("Top left corner").performTouchInput { swipe(center, center + Offset(60f, 40f), 300) }
+        compose.waitForIdle()
+        assertTrue(model.photo!!.corners.spots[0].let { it.x > before.x && it.y > before.y })
+        compose.onNodeWithText("Whole photo").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Find the page").performClick()
+        compose.waitForIdle()
+        assertEquals(before, model.photo!!.corners.spots[0])
+        compose.onNodeWithText("Straighten it").performClick()
+        wait { model.busy == null && model.shown != null }
+        assertNull(model.photo)
+        assertTrue(model.shown!!.unsaved)
+        picture("20-straightened")
+    }
+
+    @Test
+    fun addText() {
+        open(sample("invoice"))
+        compose.onNodeWithText("Add text").performClick()
+        compose.onNodeWithText("Tap where you want the text to start").assertIsDisplayed()
+        compose.onNodeWithTag("page0").performTouchInput { click(Offset(0.3f * width, 0.5f * height)) }
+        wait { model.busy == null && model.placing != null }
+        compose.onNodeWithText("Your text").performTextInput("Paid, thank you")
+        compose.onNodeWithContentDescription("Pink").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Bigger").performScrollTo().performClick()
+        picture("21-add-typing")
+        compose.onNodeWithText("See it on the page").performScrollTo().performClick()
+        wait { model.busy == null && model.placing?.result != null }
+        picture("22-add-compare")
+        compose.onNodeWithText("Keep it").performScrollTo().performClick()
+        wait { model.busy == null && model.shown?.canUndo == true }
+        wait { inkOnScreen(0.3, 0.48, 0.5, 0.52) > 50 }
+        picture("23-added")
+        val words = PdfFile.open(sample("invoice"), phoneFonts()).use { pdf -> pdf.text(0).runs.map { it.text } }
+        assertFalse("the original stays as it was", "Paid, thank you" in words)
+    }
+
+    /** Uses the real font sites, so it reports what happened rather than failing when one of them is down. */
+    @Test
+    fun findFonts() {
+        compose.onNodeWithContentDescription("Fonts").performClick()
+        picture("24-fonts")
+        val said = StringBuilder()
+        for (name in listOf("Open Sans", "Calibri", "Nosuchfontatall")) {
+            compose.runOnUiThread { model.findFont(name) }
+            wait { model.busy == null && model.hunted != null }
+            said.appendLine("$name: ${model.hunted}")
+        }
+        val get = java.io.File(phone.cacheDir, "try-fonts").apply { deleteRecursively(); mkdirs() }
+        for (site in FontShop.Site.entries) said.appendLine("$site alone: " + runCatching { FontShop(get).only(site, "Lato") }.getOrElse { it })
+        keepWords("fonts", said.toString())
+        picture("25-fonts-found")
+        compose.runOnUiThread { model.ownFamilies.forEach(model::removeFont) }
+        wait { model.busy == null }
     }
 
     private fun inkOnScreen(left: Double, top: Double, right: Double, bottom: Double): Int {

@@ -22,10 +22,10 @@ class EditOnPhoneTest {
         val bytes = original.readBytes()
         Work(folder, original, password, phoneFonts()).use { work ->
             val place = find(original, page, old, password)
-            val tapped = work.textAt(page, place.first, place.second)!!
+            val tapped = (work.under(page, place.first, place.second) as Under.Words).tapped
             assertTrue(tapped.text, old in tapped.text)
             val before = Pages(work.view).use { it.draw(page, 1200)!! }
-            val (trial, change) = work.attempt(tapped, tapped.text.replaceFirst(old, new))!!
+            val (trial, change) = work.attempt(tapped, tapped.text.replaceFirst(old, new), null)!!
             assertEquals(match, change.match)
             work.keep(trial)
             val after = Pages(work.view).use { it.draw(page, 1200)!! }

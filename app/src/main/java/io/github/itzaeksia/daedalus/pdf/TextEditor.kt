@@ -19,10 +19,12 @@ class Change(
     /** The changed part of the page, and just the new text. */
     val area: Box,
     val newText: Box,
+    /** The name of the font the PDF asks for. */
+    val asked: String,
 )
 
 /** Changes text by rewriting only the instructions that draw it. */
-class TextEditor(private val document: PDDocument, private val text: PageText, private val lookalikes: Lookalikes) {
+class TextEditor(private val document: PDDocument, private val text: PageText, private val lookalikes: Lookalikes, private val family: String? = null) {
     private val changes = PageChanges(document, text)
 
     /** Changes a run to [wanted], touching only the letters that differ. Null if nothing changed. */
@@ -60,7 +62,7 @@ class TextEditor(private val document: PDDocument, private val text: PageText, p
         whole()
         while (a > 0 && marks.subList(a, z).all { it.letter == null }) { wanted = marks[--a].char + wanted; whole() }
         val font = marks.subList(a, z).firstNotNullOf { it.letter }.font
-        if (missing(font, wanted).isNotEmpty()) {
+        if (family != null || missing(font, wanted).isNotEmpty()) {
             // Two fonts inside one word stand out, so give the whole word the new one.
             while (a > 0 && !marks[a - 1].char.isWhitespace() && marks[a - 1].letter?.font === font) wanted = marks[--a].char + wanted
             while (z < marks.size && !marks[z].char.isWhitespace() && marks[z].letter?.font === font) wanted += marks[z++].char
@@ -78,8 +80,12 @@ class TextEditor(private val document: PDDocument, private val text: PageText, p
         val state = first.state
         val zoom = first.zoom * if (state.size < 0) -1 else 1
         val lost = missing(font, new)
-        val pick = if (lost.isEmpty()) null else lookalikes.pick(font)
-        if (pick != null && !pick.has(new)) throw CannotEdit("No free font here has these letters: ${points(new).filterNot(pick::has).distinct().joinToString(" ")}")
+        val pick = when {
+            family != null -> font.name.lowercase().let { name -> lookalikes.choose(family, Lookalikes.weightOf(name, false) >= 600, Lookalikes.isSlanted(name)) }
+            lost.isEmpty() -> null
+            else -> lookalikes.pick(font)
+        }
+        if (pick != null && !pick.has(new)) throw CannotEdit("${pick.label} doesn't have these letters: ${points(new).filterNot(pick::has).distinct().joinToString(" ")}")
         val codes = if (pick == null) points(new).map(font::codeFor) else emptyList()
 
         val size = first.size
@@ -214,6 +220,7 @@ class TextEditor(private val document: PDDocument, private val text: PageText, p
         return Change(
             pick?.label ?: font.name.substringAfter('+'), pick?.match ?: Match.EXACT, lost, side, squeezed, overflow,
             area(first, minOf(front, front + newStart - start) - 1.5, stop + 1.5), area(first, newStart, newStart + newWidth * zoom),
+            font.name.substringAfter('+'),
         )
     }
 

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No permissions at all. Files are picked with Android's own file screen. -->
+<!-- Files, photos and the camera all go through Android's own screens, so they need no permission. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Refused even if a library ever asks for them. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Only for finding a font, and only when someone asks for one. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Refused even if a library ever asks for it. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application
@@ -14,6 +15,7 @@
         android:largeHeap="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.Daedalus"
+        android:usesCleartextTraffic="false"
         tools:targetApi="36">
         <activity
             android:name=".MainActivity"
@@ -33,7 +35,16 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- Lets the phone's camera app hand its photo to Daedalus. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_files" />
+        </provider>
     </application>
 </manifest>

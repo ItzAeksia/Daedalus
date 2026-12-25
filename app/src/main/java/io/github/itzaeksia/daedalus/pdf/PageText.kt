@@ -161,10 +161,6 @@ class PageText(val page: PDPage, private val fonts: MutableMap<COSBase, PdfFont>
     val drawings = ArrayList<Drawing>()
     val pictures = ArrayList<Picture>()
 
-    /** The size and position in force once the page's own instructions have finished. */
-    var ending = Matrix.SAME
-        private set
-
     init {
         val resources = page.resources?.cosObject ?: COSDictionary()
         val data = bytesOf(page.cosObject)
@@ -281,7 +277,6 @@ class PageText(val page: PDPage, private val fonts: MutableMap<COSBase, PdfFont>
                 }
             }
         }
-        if (depth == 0) ending = state.matrix
     }
 
     /** Notes each letter of one instruction and returns how far the pen moved. */

@@ -28,14 +28,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.itzaeksia.daedalus.Boxed
-import io.github.itzaeksia.daedalus.HidePreview
+import io.github.itzaeksia.daedalus.Tried
 import io.github.itzaeksia.daedalus.pdf.Finish
 import io.github.itzaeksia.daedalus.pdf.Hidden
 import io.github.itzaeksia.daedalus.theme.LocalShades
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HideSheet(boxed: Boxed, made: HidePreview, signed: Boolean, busy: Boolean, onFinish: (Finish) -> Unit, onClose: () -> Unit, onKeep: () -> Unit) {
+fun HideSheet(boxed: Boxed, made: Tried<Hidden>, signed: Boolean, busy: Boolean, onFinish: (Finish) -> Unit, onClose: () -> Unit, onKeep: () -> Unit) {
     val shades = LocalShades.current
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = shades.surface) {
         Column(
@@ -55,7 +55,7 @@ fun HideSheet(boxed: Boxed, made: HidePreview, signed: Boolean, busy: Boolean, o
             }
             Snippet("Before", made.before)
             Snippet("After", made.after)
-            for ((text, warn) in notes(made.hidden)) Note(if (warn) Glyph.EDIT else Glyph.CHECK, text, warn)
+            for ((text, warn) in notes(made.made)) Note(if (warn) Glyph.EDIT else Glyph.CHECK, text, warn)
             if (signed) Note(Glyph.LOCK, "This PDF is digitally signed. Changing it breaks the signature.", warn = true)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuietButton("Draw again", Modifier.weight(1f)) { if (!busy) onClose() }

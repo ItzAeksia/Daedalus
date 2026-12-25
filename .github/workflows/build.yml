@@ -79,7 +79,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p report
-          find app/build/outputs/connected_android_test_additional_output -name '*.png' -exec cp {} report/ \; 2>/dev/null || true
+          find app/build/outputs/connected_android_test_additional_output \( -name '*.png' -o -name '*.txt' \) -exec cp {} report/ \; 2>/dev/null || true
           mkdir -p report/results
           find app/build -name 'TEST-*.xml' -exec cp {} report/results/ \; 2>/dev/null || true
           cd report
